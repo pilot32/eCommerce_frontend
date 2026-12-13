@@ -11,12 +11,19 @@ import PageLoader from '../components/ui/PageLoader';
  * back-to-top button once the user scrolls down.
  */
 export default function StoreLayout() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const [showTop, setShowTop] = useState(false);
 
   useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
 
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 600);

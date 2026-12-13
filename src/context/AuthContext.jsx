@@ -58,7 +58,8 @@ export function AuthProvider({ children }) {
             }
           }
         } catch (err) {
-          if (active && err?.response?.status === 401) {
+          const status = err?.response?.status;
+          if (active && (status === 401 || status === 403)) {
             logout();
           }
         }

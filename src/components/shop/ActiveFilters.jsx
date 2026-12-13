@@ -63,13 +63,16 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
   });
 
   const hasMin = filters.minPrice != null && filters.minPrice > PRICE_RANGE.min;
-  const hasMax = filters.maxPrice != null && filters.maxPrice < PRICE_RANGE.max;
+  const hasMax = filters.maxPrice != null;
   if (hasMin || hasMax) {
-    const min = filters.minPrice != null ? filters.minPrice : PRICE_RANGE.min;
-    const max = filters.maxPrice != null ? filters.maxPrice : PRICE_RANGE.max;
+    const label = hasMin && hasMax
+      ? `${formatCurrency(filters.minPrice)} – ${formatCurrency(filters.maxPrice)}`
+      : hasMin
+        ? `From ${formatCurrency(filters.minPrice)}`
+        : `Up to ${formatCurrency(filters.maxPrice)}`;
     chips.push({
       key: 'price',
-      label: `${formatCurrency(min)} – ${formatCurrency(max)}`,
+      label,
       onRemove: () => onChange({ minPrice: undefined, maxPrice: undefined }),
     });
   }

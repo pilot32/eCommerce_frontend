@@ -30,6 +30,7 @@ export default function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [sheetOpen, setSheetOpen] = useState(false);
   const { categories, subcategoryLookup } = useCategories();
+  const [filterResetCount, setFilterResetCount] = useState(0);
 
   // --- Read the URL into local working values ----------------------------
   const urlCategory = searchParams.get('category') || '';
@@ -134,6 +135,7 @@ export default function Shop() {
   );
 
   const clearAll = useCallback(() => {
+    setFilterResetCount((c) => c + 1);
     setLocalFilters({
       sizes: [],
       minPrice: undefined,
@@ -222,6 +224,7 @@ export default function Shop() {
               filters={filters}
               onChange={handleFilterChange}
               onClearAll={clearAll}
+              resetSignal={filterResetCount}
             />
           </div>
         </aside>
@@ -268,6 +271,7 @@ export default function Shop() {
         filters={filters}
         onChange={handleFilterChange}
         onClearAll={clearAll}
+        resetSignal={filterResetCount}
         resultCount={resultCount}
       />
     </Container>

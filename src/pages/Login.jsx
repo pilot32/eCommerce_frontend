@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, Navigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { User, Mail, KeyRound, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -7,6 +7,7 @@ import Logo from '../components/ui/Logo';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import SmartImage from '../components/ui/SmartImage';
+import PageLoader from '../components/ui/PageLoader';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,9 +19,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * register and receive their OTP in the same flow.
  */
 export default function Login() {
-  const { token, user, requestOtp, verifyOtp, isAdmin } = useAuth();
+  const { token, user, loading: authLoading, requestOtp, verifyOtp, isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const requestedFrom = location.state?.from;
 
   const [step, setStep] = useState('email'); // 'email' | 'otp'
   const [email, setEmail] = useState('');
@@ -38,9 +41,19 @@ export default function Login() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
+  if (authLoading && localStorage.getItem('token')) {
+    return <PageLoader fullScreen />;
+  }
+
   // Already signed in -> send to the correct side.
   if (token && user) {
-    return <Navigate to={isAdmin ? '/admin' : '/'} replace />;
+    const safeRedirect =
+      requestedFrom && (!requestedFrom.startsWith('/admin') || isAdmin)
+        ? requestedFrom
+        : isAdmin
+          ? '/admin'
+          : '/';
+    return <Navigate to={safeRedirect} replace />;
   }
 
   const validateRequestStep = () => {
@@ -109,7 +122,14 @@ export default function Login() {
       addToast('Welcome back!', 'success');
 
       const role = data?.user?.role || JSON.parse(localStorage.getItem('user') || '{}').role;
-      navigate(role === 'ADMIN' ? '/admin' : '/');
+      const isNextAdmin = role === 'ADMIN';
+      const destination =
+        requestedFrom && (!requestedFrom.startsWith('/admin') || isNextAdmin)
+          ? requestedFrom
+          : isNextAdmin
+            ? '/admin'
+            : '/';
+      navigate(destination, { replace: true });
     } catch (err) {
       const msg =
         err?.response?.data?.message || 'Verification failed. Please check your code.';

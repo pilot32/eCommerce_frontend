@@ -254,7 +254,7 @@ export default function Contact() {
       </Section>
 
       {/* FAQ accordion */}
-      <div className="bg-heritage">
+      <div id="faq" className="bg-heritage scroll-mt-24">
         <Section
           eyebrow="Good to Know"
           title="Frequently asked questions"

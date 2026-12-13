@@ -7,6 +7,7 @@ import Logo from '../components/ui/Logo';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import SmartImage from '../components/ui/SmartImage';
+import PageLoader from '../components/ui/PageLoader';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -15,7 +16,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
  * Uses a two-step Email OTP flow backed by /api/auth/request-otp and /api/auth/verify-otp.
  */
 export default function Register() {
-  const { token, user, requestOtp, verifyOtp, isAdmin } = useAuth();
+  const { token, user, loading: authLoading, requestOtp, verifyOtp, isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -33,6 +34,10 @@ export default function Register() {
     const timer = setTimeout(() => setCooldown((prev) => prev - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
+
+  if (authLoading && localStorage.getItem('token')) {
+    return <PageLoader fullScreen />;
+  }
 
   // Already signed in -> nothing to register.
   if (token && user) {
