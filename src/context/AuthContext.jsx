@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../services/authApi';
 
 const AuthContext = createContext(null);
@@ -8,24 +8,79 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    try {
-      const savedToken = localStorage.getItem('token');
-      const savedUser = localStorage.getItem('user');
+  const logout = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  }, []);
 
-      if (savedToken && savedUser) {
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
-      }
-    } catch (error) {
-      console.error('Failed to restore auth state:', error);
-
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-    } finally {
-      setLoading(false);
+  const updateUser = useCallback((nextUser, nextToken) => {
+    if (nextUser) {
+      setUser(nextUser);
+      localStorage.setItem('user', JSON.stringify(nextUser));
+    }
+    if (nextToken) {
+      setToken(nextToken);
+      localStorage.setItem('token', nextToken);
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function hydrateAuth() {
+      try {
+        const savedToken = localStorage.getItem('token');
+        const savedUser = localStorage.getItem('user');
+
+        if (!savedToken || !savedUser) {
+          if (active) setLoading(false);
+          return;
+        }
+
+        const parsedUser = JSON.parse(savedUser);
+        if (active) {
+          setToken(savedToken);
+          setUser(parsedUser);
+        }
+
+        try {
+          const response = await authApi.getProfile();
+          const freshUser = response.data?.user;
+          const freshToken = response.data?.token;
+          if (active && freshUser) {
+            setUser(freshUser);
+            localStorage.setItem('user', JSON.stringify(freshUser));
+            if (freshToken) {
+              setToken(freshToken);
+              localStorage.setItem('token', freshToken);
+            }
+          }
+        } catch (err) {
+          if (active && err?.response?.status === 401) {
+            logout();
+          }
+        }
+      } catch (error) {
+        console.error('Failed to restore auth state:', error);
+        logout();
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    hydrateAuth();
+    return () => {
+      active = false;
+    };
+  }, [logout]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => logout();
+    window.addEventListener('wornora:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('wornora:unauthorized', handleUnauthorized);
+  }, [logout]);
 
   const requestOtp = async (email, name) => {
     const trimmedEmail = (email || '').trim().toLowerCase();
@@ -50,17 +105,10 @@ export function AuthProvider({ children }) {
     return response.data;
   };
 
-  const logout = () => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-  };
-
   const isAdmin = user?.role === 'ADMIN';
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, requestOtp, verifyOtp, logout, isAdmin }}>
+    <AuthContext.Provider value={{ user, token, loading, requestOtp, verifyOtp, logout, updateUser, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

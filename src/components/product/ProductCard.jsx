@@ -97,7 +97,7 @@ export default function ProductCard({ product, className }) {
             type="button"
             onClick={handleAdd}
             disabled={!inStock}
-            className="flex w-full items-center justify-center gap-2 rounded-btn bg-gold py-2.5 font-accent text-sm font-semibold text-ink shadow-gold transition-colors hover:bg-gold-dark disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-btn bg-gold py-2.5 font-accent text-sm font-semibold text-ink shadow-gold transition-colors hover:bg-gold-dark hover:text-cream focus-visible:bg-gold-dark focus-visible:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 focus-visible:ring-offset-ivory disabled:opacity-50"
           >
             <ShoppingBag size={16} /> {needsSizeSelection ? 'Select Size' : 'Add to Cart'}
           </button>

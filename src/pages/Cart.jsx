@@ -5,6 +5,7 @@ import Container from '../components/ui/Container';
 import Breadcrumb from '../components/ui/Breadcrumb';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
+import { Skeleton } from '../components/ui/Skeleton';
 import CartItem from '../components/cart/CartItem';
 import OrderSummary from '../components/cart/OrderSummary';
 import { useCart } from '../context/CartContext';
@@ -23,8 +24,8 @@ import { getCartItemKey } from '../utils/cart';
  * summary. Owns the applied-coupon state and the (mock) checkout flow.
  */
 export default function Cart() {
-  const { cart, clearCart, refreshCart, cartCount, cartTotal, coupon, applyCoupon } = useCart();
-  const { token } = useAuth();
+  const { cart, loading: cartLoading, clearCart, refreshCart, cartCount, cartTotal, coupon, applyCoupon } = useCart();
+  const { token, loading: authLoading } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [defaultAddress, setDefaultAddress] = useState(null);
@@ -178,6 +179,25 @@ export default function Cart() {
       setPlacingOrder(false);
     }
   };
+
+  // ---- Loading state (prevent empty-cart flash on reload) ----
+  if (authLoading || (token && cartLoading)) {
+    return (
+      <Container className="py-10 sm:py-14">
+        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Cart' }]} className="mb-6" />
+        <h1 className="font-heading text-3xl text-ink sm:text-4xl">Your Cart</h1>
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3" aria-busy="true" aria-label="Loading cart">
+          <div className="space-y-4 lg:col-span-2">
+            <Skeleton className="h-32 w-full rounded-card" />
+            <Skeleton className="h-32 w-full rounded-card" />
+          </div>
+          <div className="lg:col-span-1">
+            <Skeleton className="h-80 w-full rounded-card" />
+          </div>
+        </div>
+      </Container>
+    );
+  }
 
   // ---- Empty state ----
   if (cart.length === 0) {

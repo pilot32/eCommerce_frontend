@@ -13,7 +13,7 @@ const SIZES = {
 const VARIANTS = {
   ghost: 'text-ink hover:bg-beige',
   soft: 'bg-beige text-ink hover:bg-sand',
-  gold: 'bg-gold text-ink hover:bg-gold-dark shadow-soft',
+  gold: 'bg-gold text-ink hover:bg-gold-dark hover:text-cream shadow-soft',
   outline: 'border border-sand text-ink hover:border-gold hover:text-gold-dark bg-cream/70',
 };
 

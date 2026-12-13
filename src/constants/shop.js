@@ -11,6 +11,7 @@ export const CATEGORIES = [
       { slug: 'sarees', name: 'Sarees' },
       { slug: 'lehengas', name: 'Lehengas' },
       { slug: 'kurtis', name: 'Kurtis' },
+      { slug: 'tops', name: 'Tops' },
       { slug: 'suits', name: 'Suits & Anarkalis' },
       { slug: 'dupattas', name: 'Dupattas' },
       { slug: 'gowns', name: 'Ethnic Gowns' },

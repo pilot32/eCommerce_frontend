@@ -43,17 +43,19 @@ export default function CouponInput({ onApply, applied }) {
   return (
     <div>
       <div className="flex items-end gap-2">
-        <Input
-          label="Have a coupon?"
-          placeholder="Enter code"
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          onKeyDown={handleKeyDown}
-          leftIcon={<Tag size={16} />}
-          className="uppercase"
-          aria-label="Coupon code"
-        />
-        <Button variant="outline" onClick={handleApply} className="h-[50px] shrink-0">
+        <div className="min-w-0 flex-1">
+          <Input
+            label="Have a coupon?"
+            placeholder="Enter code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onKeyDown={handleKeyDown}
+            leftIcon={<Tag size={16} />}
+            className="py-2.5 pl-10 pr-3 text-sm uppercase placeholder:normal-case"
+            aria-label="Coupon code"
+          />
+        </div>
+        <Button variant="outline" onClick={handleApply} className="h-[46px] shrink-0 px-4">
           Apply
         </Button>
       </div>

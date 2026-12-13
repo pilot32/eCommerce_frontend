@@ -1,7 +1,16 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { cn } from '../../utils/cn';
 import { CATEGORIES, SIZES, PRICE_RANGE } from '../../constants/shop';
+import { useDebounce } from '../../hooks/useDebounce';
 import Input from '../ui/Input';
+
+const parsePriceInput = (raw, clampMax = false) => {
+  if (raw === '' || raw === null || raw === undefined) return undefined;
+  const num = Number(raw);
+  if (Number.isNaN(num)) return undefined;
+  const clampedMin = Math.max(PRICE_RANGE.min, num);
+  return clampMax ? Math.min(PRICE_RANGE.max, clampedMin) : clampedMin;
+};
 
 /**
  * Controlled filter panel for the shop. State lives in the Shop page; this
@@ -40,14 +49,58 @@ export default function FilterSidebar({ filters, onChange, onClearAll, className
     onChange({ sizes: next });
   };
 
-  const setMinPrice = (raw) => {
-    const v = raw === '' ? undefined : Math.max(PRICE_RANGE.min, Number(raw));
-    onChange({ minPrice: v });
+  const [minDraft, setMinDraft] = useState(
+    filters.minPrice != null ? String(filters.minPrice) : ''
+  );
+  const [maxDraft, setMaxDraft] = useState(
+    filters.maxPrice != null ? String(filters.maxPrice) : ''
+  );
+
+  const debouncedMin = useDebounce(minDraft, 400);
+  const debouncedMax = useDebounce(maxDraft, 400);
+
+  useEffect(() => {
+    setMinDraft(filters.minPrice != null ? String(filters.minPrice) : '');
+  }, [filters.minPrice]);
+
+  useEffect(() => {
+    setMaxDraft(filters.maxPrice != null ? String(filters.maxPrice) : '');
+  }, [filters.maxPrice]);
+
+  const parsedMin = parsePriceInput(minDraft, false);
+  const parsedMax = parsePriceInput(maxDraft, true);
+  const hasInvalidPriceRange =
+    parsedMin !== undefined && parsedMax !== undefined && parsedMin > parsedMax;
+
+  useEffect(() => {
+    if (debouncedMin !== minDraft || debouncedMax !== maxDraft) return;
+    if (hasInvalidPriceRange) return;
+    if (parsedMin === filters.minPrice && parsedMax === filters.maxPrice) return;
+    onChange({ minPrice: parsedMin, maxPrice: parsedMax });
+  }, [
+    debouncedMin,
+    debouncedMax,
+    minDraft,
+    maxDraft,
+    parsedMin,
+    parsedMax,
+    hasInvalidPriceRange,
+    filters.minPrice,
+    filters.maxPrice,
+    onChange,
+  ]);
+
+  const commitPriceImmediately = () => {
+    if (hasInvalidPriceRange) return;
+    if (parsedMin === filters.minPrice && parsedMax === filters.maxPrice) return;
+    onChange({ minPrice: parsedMin, maxPrice: parsedMax });
   };
 
-  const setMaxPrice = (raw) => {
-    const v = raw === '' ? undefined : Math.min(PRICE_RANGE.max, Number(raw));
-    onChange({ maxPrice: v });
+  const handlePriceKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitPriceImmediately();
+    }
   };
 
   return (
@@ -132,8 +185,10 @@ export default function FilterSidebar({ filters, onChange, onClearAll, className
             max={PRICE_RANGE.max}
             step={PRICE_RANGE.step}
             placeholder={`${PRICE_RANGE.min}`}
-            value={filters.minPrice ?? ''}
-            onChange={(e) => setMinPrice(e.target.value)}
+            value={minDraft}
+            onChange={(e) => setMinDraft(e.target.value)}
+            onBlur={commitPriceImmediately}
+            onKeyDown={handlePriceKeyDown}
             className="py-2.5"
           />
           <span className="pb-3 text-ink-mute" aria-hidden="true">
@@ -147,11 +202,18 @@ export default function FilterSidebar({ filters, onChange, onClearAll, className
             max={PRICE_RANGE.max}
             step={PRICE_RANGE.step}
             placeholder={`${PRICE_RANGE.max}`}
-            value={filters.maxPrice ?? ''}
-            onChange={(e) => setMaxPrice(e.target.value)}
+            value={maxDraft}
+            onChange={(e) => setMaxDraft(e.target.value)}
+            onBlur={commitPriceImmediately}
+            onKeyDown={handlePriceKeyDown}
             className="py-2.5"
           />
         </div>
+        {hasInvalidPriceRange && (
+          <p className="text-xs text-maroon" role="alert">
+            Min price cannot exceed max price.
+          </p>
+        )}
       </div>
 
       {/* Size — toggle chips */}

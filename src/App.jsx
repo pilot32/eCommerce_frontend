@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -87,6 +87,7 @@ function App() {
                     <Route path="category-banners" element={<CategoryBanners />} />
                     <Route path="hero-slides" element={<HeroSlides />} />
                     <Route path="promo-banners" element={<PromoBanners />} />
+                    <Route path="*" element={<Navigate to="/admin" replace />} />
                   </Route>
                 </Routes>
               </Suspense>

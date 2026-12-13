@@ -2,6 +2,14 @@ import { useState, useEffect } from 'react';
 import { couponApi } from '../services/couponApi';
 import { useToast } from '../context/ToastContext';
 
+const toLocalDateTimeInput = (isoValue) => {
+  if (!isoValue) return '';
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '';
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+};
+
 const emptyForm = {
   code: '',
   description: '',
@@ -60,8 +68,8 @@ export default function Coupons() {
       ...form,
       discountValue: Number(form.discountValue),
       minimumCartValue: form.minimumCartValue !== '' && form.minimumCartValue !== null && form.minimumCartValue !== undefined ? Number(form.minimumCartValue) : 0,
-      maximumDiscountAmount: form.maximumDiscountAmount ? Number(form.maximumDiscountAmount) : null,
-      usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
+      maximumDiscountAmount: form.maximumDiscountAmount !== '' && form.maximumDiscountAmount !== null ? Number(form.maximumDiscountAmount) : null,
+      usageLimit: form.usageLimit !== '' && form.usageLimit !== null ? Number(form.usageLimit) : null,
       perUserLimit: form.perUserLimit ? Number(form.perUserLimit) : 1,
       startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
       expiryDate: form.expiryDate ? new Date(form.expiryDate).toISOString() : null,
@@ -94,14 +102,15 @@ export default function Coupons() {
       discountValue: coupon.discountValue ?? '',
       minimumCartValue: coupon.minimumCartValue ?? 0,
       maximumDiscountAmount: coupon.maximumDiscountAmount ?? '',
-      startDate: coupon.startDate ? new Date(coupon.startDate).toISOString().slice(0, 16) : '',
-      expiryDate: coupon.expiryDate ? new Date(coupon.expiryDate).toISOString().slice(0, 16) : '',
+      startDate: toLocalDateTimeInput(coupon.startDate),
+      expiryDate: toLocalDateTimeInput(coupon.expiryDate),
       usageLimit: coupon.usageLimit ?? '',
       perUserLimit: coupon.perUserLimit ?? 1,
       isActive: coupon.isActive ?? true,
     });
     setEditingId(coupon._id);
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDelete = async (id) => {
@@ -242,11 +251,18 @@ export default function Coupons() {
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       {coupon.discountType === 'percentage' ? `${coupon.discountValue}%` : `₹${coupon.discountValue}`}
-                      {coupon.maximumDiscountAmount && <span className="text-gray-500 text-xs block">Max: ₹{coupon.maximumDiscountAmount}</span>}
+                      {coupon.maximumDiscountAmount != null && (
+                        <span className="text-gray-500 text-xs block">Max: ₹{coupon.maximumDiscountAmount}</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">
                       <div>Used: {coupon.usedCount || 0} {coupon.usageLimit ? `/ ${coupon.usageLimit}` : ''}</div>
                       <div>Per User: {coupon.perUserLimit}</div>
+                      {coupon.expiryDate && (
+                        <div className="text-xs text-gray-400">
+                          Expires: {new Date(coupon.expiryDate).toLocaleDateString('en-IN')}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <button

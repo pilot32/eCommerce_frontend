@@ -220,11 +220,11 @@ export default function ProductInfo({ product, className }) {
       </div>
 
       {/* Action row */}
-      <div className="sticky bottom-3 z-20 -mx-4 border-y border-sand/70 bg-ivory/95 p-4 shadow-card backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-sand/70 bg-ivory/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-card backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+        <div className="flex flex-row items-center gap-2 sm:gap-3">
         <Button
-          size="lg"
-          className="flex-1"
+          size="md"
+          className="h-11 flex-1 px-3 text-sm sm:h-12 sm:px-6 sm:text-base"
           disabled={!inStock}
           leftIcon={<ShoppingBag size={18} />}
           onClick={handleAddToCart}
@@ -232,25 +232,23 @@ export default function ProductInfo({ product, className }) {
           Add to Cart
         </Button>
         <Button
-          size="lg"
+          size="md"
           variant="secondary"
-          className="flex-1"
+          className="h-11 flex-1 px-3 text-sm sm:h-12 sm:px-6 sm:text-base"
           disabled={!inStock}
           onClick={handleBuyNow}
         >
           Buy Now
         </Button>
         <Button
-          size="lg"
+          size="md"
           variant="outline"
           aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
           aria-pressed={wished}
-          className="sm:w-12 sm:flex-none sm:px-0"
+          className="h-11 w-11 flex-none px-0 sm:h-12 sm:w-12"
           onClick={handleWishlist}
           leftIcon={<Heart size={18} className={cn(wished && 'fill-maroon text-maroon')} />}
-        >
-          <span className="sm:hidden">{wished ? 'Wishlisted' : 'Add to Wishlist'}</span>
-        </Button>
+        />
         </div>
       </div>
 

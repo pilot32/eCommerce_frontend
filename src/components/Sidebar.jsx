@@ -1,4 +1,5 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import dashboardIcon from '../assets/icons/dashboard.svg';
 import categoriesIcon from '../assets/icons/categories.svg';
@@ -21,21 +22,44 @@ const homeContentItems = [
 ];
 
 
-export default function Sidebar() {
+export default function Sidebar({ open = false, onClose }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
     logout();
+    onClose?.();
     navigate('/login');
   };
 
   return (
-    <aside className="w-64 bg-gray-900 text-white min-h-screen flex flex-col fixed left-0 top-0">
-      <div className="p-6 border-b border-gray-700">
-        <h1 className="text-xl font-bold">Wornora</h1>
-        <p className="text-gray-400 text-sm mt-1">Admin Panel</p>
-      </div>
+    <>
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed left-0 top-0 z-50 flex h-screen w-64 flex-col bg-gray-900 text-white transition-transform duration-200 lg:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-gray-700 p-6">
+          <div>
+            <h1 className="text-xl font-bold">Wornora</h1>
+            <p className="text-gray-400 text-sm mt-1">Admin Panel</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close admin menu"
+            className="rounded-lg p-1 text-gray-400 hover:bg-gray-800 hover:text-white lg:hidden"
+          >
+            <X size={20} />
+          </button>
+        </div>
 
       <nav className="flex-1 p-4 overflow-y-auto">
         <ul className="space-y-2">
@@ -44,6 +68,7 @@ export default function Sidebar() {
               <NavLink
                 to={item.path}
                 end={item.path === '/admin'}
+                onClick={onClose}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     isActive
@@ -70,6 +95,7 @@ export default function Sidebar() {
             <li key={item.path}>
               <NavLink
                 to={item.path}
+                onClick={onClose}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     isActive
@@ -87,11 +113,18 @@ export default function Sidebar() {
       </nav>
 
 
-      <div className="p-4 border-t border-gray-700">
-        <div className="mb-3 px-4">
+      <div className="p-4 border-t border-gray-700 space-y-2">
+        <div className="px-4">
           <p className="text-sm font-medium truncate">{user?.name || 'Admin User'}</p>
           <p className="text-xs text-gray-400 truncate">{user?.email || ''}</p>
         </div>
+        <Link
+          to="/"
+          onClick={onClose}
+          className="block w-full px-4 py-2 text-center text-sm text-gray-200 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
+        >
+          View Storefront
+        </Link>
         <button
           onClick={handleLogout}
           className="w-full px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white rounded-lg transition-colors"
@@ -100,5 +133,6 @@ export default function Sidebar() {
         </button>
       </div>
     </aside>
+    </>
   );
 }

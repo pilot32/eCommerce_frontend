@@ -25,10 +25,10 @@ export function useProduct(id) {
       const catalog = await loadCatalog();
       let found = catalog.find((p) => p._id === id || p.slug === id);
 
-      // For real backend ids that aren't in the cached list, try a direct fetch.
+      // For real backend ids that aren't in the cached list, try a direct customer fetch.
       if (!found) {
         try {
-          const res = await productApi.getById(id);
+          const res = await productApi.getCustomerById(id);
           const raw = res.data?.product || res.data;
           if (raw && raw._id) found = normalizeProduct(raw);
         } catch {

@@ -39,7 +39,7 @@ const buildBackendParams = (filters, sort, limit) => ({
 export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCTS_PER_PAGE }) {
   const backendParams = useMemo(
     () => buildBackendParams(filters, sort, 100),
-    [filters, sort]
+    [filters.search, filters.minPrice, filters.maxPrice, filters.inStockOnly, sort]
   );
   const { products: all, loading, error } = useCatalog({ params: backendParams });
   const [visibleCount, setVisibleCount] = useState(pageSize);

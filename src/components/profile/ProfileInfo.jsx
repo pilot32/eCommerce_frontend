@@ -68,10 +68,10 @@ export default function ProfileInfo({ user }) {
           <p className="font-accent text-xs uppercase tracking-[0.2em] text-gold-dark">
             My Account
           </p>
-          <h2 className="mt-1 font-heading text-2xl text-ink sm:text-3xl">
+          <h2 className="mt-1 break-words font-heading text-2xl text-ink sm:text-3xl">
             {user?.name || 'Welcome'}
           </h2>
-          {user?.email && <p className="mt-1 text-ink-soft">{user.email}</p>}
+          {user?.email && <p className="mt-1 break-all text-ink-soft">{user.email}</p>}
         </div>
 
         <Button
@@ -87,11 +87,11 @@ export default function ProfileInfo({ user }) {
 
       <dl className="mt-8 grid gap-4 border-t border-sand/70 pt-6 sm:grid-cols-2">
         {details.map(({ icon: DetailIcon, label, value }) => (
-          <div key={label} className="flex items-start gap-3">
+          <div key={label} className="flex min-w-0 items-start gap-3">
             <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-glow text-gold-dark">
               <DetailIcon size={18} />
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <dt className="font-accent text-xs uppercase tracking-[0.15em] text-ink-mute">
                 {label}
               </dt>

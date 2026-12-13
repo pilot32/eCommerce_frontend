@@ -30,6 +30,9 @@ export default function HeroCarousel() {
   // `active` (no ref-during-render, no interval churn).
   useEffect(() => {
     if (paused || count < 2) return undefined;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return undefined;
+    }
     const id = setInterval(() => setActive((a) => (a + 1) % count), AUTOPLAY_MS);
     return () => clearInterval(id);
   }, [paused, count]);
@@ -68,7 +71,7 @@ export default function HeroCarousel() {
             </div>
             <div className={cn("absolute inset-0 from-ink/75 via-ink/35 to-transparent", slide.align === "right" ? "bg-gradient-to-l" : slide.align === "center" ? "bg-ink/50" : "bg-gradient-to-r")} />
 
-            <Container className="relative flex min-h-[72vh] items-center lg:min-h-[82vh]">
+            <Container className="relative flex min-h-[72vh] items-center sm:px-16 lg:min-h-[82vh] lg:px-24">
               <div className={cn("w-full max-w-xl py-16", slide.align === "center" && "mx-auto text-center", slide.align === "right" && "ml-auto text-right")}>
                 {slide.eyebrow && (
                   <p className="mb-3 font-accent text-xs uppercase tracking-[0.22em] text-gold-light">
@@ -100,7 +103,7 @@ export default function HeroCarousel() {
       })}
 
       {/* Prev / next arrows */}
-      <div className="pointer-events-none absolute inset-x-4 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-between sm:flex sm:px-2 lg:px-6">
+      <div className="pointer-events-none absolute inset-x-2 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-between sm:flex lg:inset-x-4">
         <IconButton
           label="Previous slide"
           variant="outline"

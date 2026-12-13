@@ -99,7 +99,12 @@ export function normalizeProduct(raw) {
         ? Number(raw.discountedPrice)
         : null,
     images: images.length ? images : [],
-    rating: Number(raw.rating) || 4.6,
+    rating:
+      raw.averageRating != null
+        ? Number(raw.averageRating) || 0
+        : raw.rating != null
+          ? Number(raw.rating) || 0
+          : 0,
     reviewCount: Number(raw.reviewCount ?? raw.reviews) || 0,
     sizes: Array.isArray(raw.sizes) ? raw.sizes.filter(Boolean) : [],
     colors: Array.isArray(raw.colors)
@@ -130,6 +135,7 @@ export function filterProducts(products, filters = {}) {
     minPrice,
     maxPrice,
     inStockOnly,
+    saleOnly,
     search,
   } = filters;
 
@@ -140,6 +146,7 @@ export function filterProducts(products, filters = {}) {
     if (subcategories.length && !subcategories.includes(p.subcategory)) return false;
     if (sizes.length && !sizes.some((s) => p.sizes.includes(s))) return false;
     if (inStockOnly && !isInStock(p)) return false;
+    if (saleOnly && getDiscountPercent(p) <= 0) return false;
 
     const effective = getEffectivePrice(p);
     if (minPrice != null && effective < minPrice) return false;

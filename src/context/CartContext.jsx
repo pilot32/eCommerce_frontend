@@ -35,6 +35,7 @@ const normalizeCartResponse = (data) => ({
 export function CartProvider({ children }) {
   const { token, loading: authLoading } = useAuth();
   const [cart, setCart] = useState(() => {
+    if (localStorage.getItem('token')) return [];
     try {
       const saved = JSON.parse(localStorage.getItem('cart') || '[]');
       return Array.isArray(saved) ? saved : [];
@@ -42,7 +43,7 @@ export function CartProvider({ children }) {
   });
   const [summary, setSummary] = useState({ subtotal: 0, discount: 0, shipping: 0, grandTotal: 0 });
   const [coupon, setCoupon] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
 
   useEffect(() => {
     if (token || authLoading) return;

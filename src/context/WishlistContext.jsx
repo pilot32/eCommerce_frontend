@@ -14,7 +14,7 @@ const STORAGE_KEY = 'wornora_wishlist';
 export function WishlistProvider({ children }) {
   const { token, loading: authLoading } = useAuth();
   const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
 
   useEffect(() => {
     if (token || authLoading) return;

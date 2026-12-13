@@ -17,7 +17,6 @@ import ActiveFilters from '../components/shop/ActiveFilters';
 
 import { useShopProducts } from '../hooks/useShopProducts';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
-import { getDiscountPercent } from '../utils/product';
 import { pluralize } from '../utils/format';
 import { CATEGORIES, SUBCATEGORY_LOOKUP } from '../constants/shop';
 
@@ -60,9 +59,10 @@ export default function Shop() {
       minPrice: localFilters.minPrice,
       maxPrice: localFilters.maxPrice,
       inStockOnly: localFilters.inStockOnly,
+      saleOnly,
       search: urlSearch,
     }),
-    [urlCategory, urlSubcategory, urlSearch, localFilters]
+    [urlCategory, urlSubcategory, urlSearch, saleOnly, localFilters]
   );
 
   const { products, total, loading, hasMore, loadMore, loadingMore } = useShopProducts({
@@ -70,14 +70,8 @@ export default function Shop() {
     sort,
   });
 
-  // For the sale view, post-filter the returned products to those on discount.
-  const visibleProducts = useMemo(
-    () => (saleOnly ? products.filter((p) => getDiscountPercent(p) > 0) : products),
-    [products, saleOnly]
-  );
-  const resultCount = saleOnly
-    ? products.filter((p) => getDiscountPercent(p) > 0).length
-    : total;
+  const visibleProducts = products;
+  const resultCount = total;
 
   // --- URL writers (keep meaningful params shareable) --------------------
   // Merge a set of param patches; undefined/empty values are removed.
@@ -145,17 +139,17 @@ export default function Shop() {
       maxPrice: undefined,
       inStockOnly: false,
     });
-    // Drop every filter param but preserve an active text search if present.
     writeParams({
       category: undefined,
       subcategory: undefined,
       filter: undefined,
       sort: undefined,
+      search: undefined,
     });
   }, [writeParams]);
 
   // --- Infinite scroll sentinel -----------------------------------------
-  const sentinelRef = useInfiniteScroll(loadMore, { enabled: hasMore && !saleOnly });
+  const sentinelRef = useInfiniteScroll(loadMore, { enabled: hasMore });
 
   // --- Heading + breadcrumb derived from context -------------------------
   const categoryName = urlCategory
@@ -246,8 +240,8 @@ export default function Shop() {
             <>
               <ProductGrid products={visibleProducts} />
 
-              {/* Infinite scroll sentinel + feedback (not used in sale view) */}
-              {!saleOnly && <div ref={sentinelRef} aria-hidden="true" className="h-px" />}
+              {/* Infinite scroll sentinel + feedback */}
+              <div ref={sentinelRef} aria-hidden="true" className="h-px" />
 
               {loadingMore && (
                 <div className="flex items-center justify-center gap-3 py-10 text-ink-mute">
@@ -256,7 +250,7 @@ export default function Shop() {
                 </div>
               )}
 
-              {(saleOnly || !hasMore) && visibleProducts.length > 0 && (
+              {!hasMore && visibleProducts.length > 0 && (
                 <p className="py-10 text-center font-accent text-sm text-ink-mute">
                   You have reached the end
                 </p>

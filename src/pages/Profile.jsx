@@ -100,7 +100,7 @@ export default function Profile() {
 
       <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
         {/* Side / top navigation */}
-        <nav aria-label="Account sections" className="lg:sticky lg:top-24 lg:self-start">
+        <nav aria-label="Account sections" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <ul className="flex gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
             {TABS.map((tab) => {
               const TabIcon = tab.icon;

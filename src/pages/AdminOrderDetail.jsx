@@ -170,8 +170,8 @@ export default function AdminOrderDetail() {
         <div className="xl:col-span-2 space-y-6">
           <InfoCard title="Order Items">
             <div className="space-y-4">
-              {items.map((item) => (
-                <div key={`${item.productId}-${item.slug}`} className="flex gap-4 border-b border-gray-100 pb-4 last:border-0 last:pb-0">
+              {items.map((item, idx) => (
+                <div key={item._id || `${item.productId}-${item.selectedSize || ''}-${item.selectedColor || ''}-${idx}`} className="flex gap-4 border-b border-gray-100 pb-4 last:border-0 last:pb-0">
                   {item.image ? (
                     <img src={item.image} alt={item.name} className="w-16 h-20 object-cover rounded" />
                   ) : (
@@ -179,6 +179,14 @@ export default function AdminOrderDetail() {
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900">{item.name}</p>
+                    {(item.selectedSize || item.selectedColor) && (
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        {[
+                          item.selectedSize && `Size: ${item.selectedSize}`,
+                          item.selectedColor && `Color: ${item.selectedColor}`,
+                        ].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
                     <p className="text-xs text-gray-500 mt-1">Qty: {item.quantity}</p>
                     <p className="text-xs text-gray-500">Unit: {formatCurrency(item.unitPrice)}</p>
                   </div>

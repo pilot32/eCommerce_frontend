@@ -46,7 +46,7 @@ export default function Products() {
 
   const fetchProducts = async () => {
     try {
-      const res = await productApi.getAll();
+      const res = await productApi.getAll({ limit: 100 });
       const data = res.data.products || res.data || [];
       setProducts(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -294,6 +294,7 @@ const uploadFiles = async (files) => {
     setEditingId(product._id);
     setShowForm(true);
     if (getId(product.categoryId)) fetchSubcategories(getId(product.categoryId));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDelete = async (id) => {
@@ -494,9 +495,10 @@ return (
                         <button
                           type="button"
                           onClick={() => removeImage(index)}
-                          className="absolute -top-2 -right-2 bg-red-500 text-white w-5 h-5 rounded-full text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          aria-label={`Remove image ${index + 1}`}
+                          className="absolute -top-2 -right-2 bg-red-500 text-white w-5 h-5 rounded-full text-xs flex items-center justify-center opacity-90 group-hover:opacity-100 transition-opacity"
                         >
-                          
+                          ×
                         </button>
                       </div>
                     ))}
@@ -570,12 +572,25 @@ return (
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">{getCategoryName(product.categoryId)}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">
-                      <span className="font-medium">₹{product.price}</span>
-                      {product.discountedPrice && <span className="text-gray-400 line-through ml-2 text-xs">₹{product.discountedPrice}</span>}
+                      {product.discountedPrice != null && product.discountedPrice < product.price ? (
+                        <>
+                          <span className="font-medium">₹{product.discountedPrice}</span>
+                          <span className="text-gray-400 line-through ml-2 text-xs">₹{product.price}</span>
+                        </>
+                      ) : (
+                        <span className="font-medium">₹{product.price}</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">{product.stock ?? '-'}</td>
                     <td className="px-6 py-4">
-                      <button onClick={() => handleToggleStatus(product)} className={`px-3 py-1 rounded-full text-xs font-medium ${product.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleStatus(product);
+                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${product.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+                      >
                         {product.isActive ? 'Active' : 'Inactive'}
                       </button>
                     </td>

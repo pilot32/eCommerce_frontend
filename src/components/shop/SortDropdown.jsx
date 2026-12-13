@@ -29,7 +29,7 @@ export default function SortDropdown({ value, onChange, className }) {
           onChange={(e) => onChange(e.target.value)}
           aria-label="Sort products"
           className={cn(
-            'h-11 appearance-none rounded-input border border-sand bg-cream pl-4 pr-10',
+            'h-11 appearance-none bg-none [-webkit-appearance:none] [-moz-appearance:none] rounded-input border border-sand bg-cream pl-4 pr-10',
             'font-accent text-sm text-ink transition-colors',
             'focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/40 hover:border-gold'
           )}

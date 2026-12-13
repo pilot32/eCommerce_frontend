@@ -10,7 +10,7 @@ import Spinner from './Spinner';
  * Colour choices meet WCAG AA: dark ink text on gold (~6:1), cream on maroon.
  */
 const VARIANTS = {
-  primary: 'bg-gold text-ink hover:bg-gold-dark shadow-gold hover:shadow-lift',
+  primary: 'bg-gold text-ink hover:bg-gold-dark hover:text-cream shadow-gold hover:shadow-lift',
   secondary: 'bg-maroon text-cream hover:bg-[#731515] shadow-card hover:shadow-lift',
   outline: 'border border-gold text-ink hover:bg-gold-glow',
   ghost: 'text-ink hover:bg-beige',

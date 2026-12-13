@@ -59,9 +59,9 @@ function OrderRow({ order }) {
   return (
     <Card className="overflow-hidden p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h3 className="font-heading text-lg text-ink">{viewOrder.id}</h3>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h3 className="break-all font-heading text-lg text-ink">{viewOrder.id}</h3>
             <Badge variant={STATUS_VARIANT[viewOrder.status] || 'neutral'}>
               {formatStatus(viewOrder.status)}
             </Badge>
