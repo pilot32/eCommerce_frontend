@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { cartApi } from '../services/cartApi';
+import { couponApi } from '../services/couponApi';
 import { useAuth } from './AuthContext';
 import { normalizeProduct } from '../utils/product';
 import { getCartItemKey, mergeCartItem } from '../utils/cart';
@@ -173,7 +174,24 @@ export function CartProvider({ children }) {
 
   const applyCoupon = async (code) => {
     if (!token) {
-      throw new Error('Please sign in to apply coupons');
+      if (cart.length === 0) {
+        throw new Error('Add items to your cart before applying a coupon');
+      }
+      const response = await couponApi.validate({ code, subtotal: localTotal });
+      const data = response.data || {};
+      const applied = {
+        code: data.code || String(code).trim().toUpperCase(),
+        discount: data.discount || 0,
+        isPreview: true,
+      };
+      setCoupon(applied);
+      setSummary((prev) => ({
+        ...prev,
+        subtotal: localTotal,
+        discount: applied.discount,
+        grandTotal: Math.max(localTotal - applied.discount, 0),
+      }));
+      return applied;
     }
 
     const response = await cartApi.applyCoupon({ code });
@@ -184,7 +202,11 @@ export function CartProvider({ children }) {
   };
 
   const removeCoupon = async () => {
-    if (!token) return null;
+    if (!token) {
+      setCoupon(null);
+      setSummary((prev) => ({ ...prev, discount: 0, grandTotal: localTotal }));
+      return null;
+    }
     const response = await cartApi.removeCoupon();
     return applyBackendCart(response.data);
   };
@@ -194,6 +216,24 @@ export function CartProvider({ children }) {
     (sum, item) => sum + (item.discountedPrice || item.price) * item.quantity, 0
   );
   const cartTotal = token ? summary.subtotal : localTotal;
+
+  useEffect(() => {
+    if (token || !coupon?.code || cart.length === 0) return;
+    let active = true;
+    couponApi
+      .validate({ code: coupon.code, subtotal: localTotal })
+      .then((res) => {
+        if (!active) return;
+        const discount = res.data?.discount || 0;
+        setCoupon((prev) => (prev ? { ...prev, discount } : prev));
+      })
+      .catch(() => {
+        if (active) setCoupon(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, localTotal, cart.length, coupon?.code]);
 
   return (
     <CartContext.Provider

@@ -31,12 +31,12 @@ const POLICIES = {
     subtitle: 'Simple returns and exchanges if the fit or style is not quite right.',
     sections: [
       {
-        heading: 'Return Window',
-        body: 'You may request a return or size exchange within 7 days of delivery. Items must be unworn, unwashed, and returned with original tags and packaging intact.',
+        heading: 'Return Window & Hygiene',
+        body: 'You may request a return or size exchange within 7 days of delivery. Garments must be unworn, unwashed, and returned with original tags and packaging intact. For hygiene reasons, jewellery returns are accepted only if unopened and unworn.',
       },
       {
         heading: 'How to Cancel or Return',
-        body: `Orders in Placed or Confirmed status can be cancelled directly from My Account → Orders. For delivered orders, reach out to ${BRAND.email} with your order number to initiate a pickup or exchange.`,
+        body: `Orders in Placed or Confirmed status can be cancelled directly from My Account → Orders. For delivered orders, click Request Return inside My Account → Orders (or your Order Receipt page), or reach out to ${BRAND.email} with your order number.`,
       },
       {
         heading: 'Refund Processing',
@@ -69,16 +69,16 @@ const POLICIES = {
     subtitle: 'Terms governing purchases and use of the Wornora storefront.',
     sections: [
       {
-        heading: 'Pricing & Availability',
-        body: 'All prices are listed in Indian Rupees (INR). Handcrafted garments and jewellery may carry subtle artisanal variations. Product availability and prices are confirmed at checkout.',
+        heading: 'Pricing, Taxes & Availability',
+        body: 'All prices are listed in Indian Rupees (INR) inclusive of applicable taxes unless stated otherwise at checkout. Handcrafted garments and jewellery may carry subtle artisanal variations. Product availability and delivery charges are confirmed at checkout.',
       },
       {
         heading: 'Orders & Cancellations',
         body: 'Wornora reserves the right to cancel orders in case of pricing errors, stock unavailability, or failed payment verification, with full refunds issued for prepaid orders.',
       },
       {
-        heading: 'Governing Law',
-        body: 'These terms are governed by the laws of India.',
+        heading: 'Customer Care & Grievance Support',
+        body: `Need help with an order, refund, or store issue? Contact our customer care team at ${BRAND.email} or ${BRAND.phone} (Monday–Friday 10:00 AM–8:00 PM, Saturday 10:00 AM–6:00 PM IST).`,
       },
     ],
   },
@@ -92,8 +92,12 @@ const POLICIES = {
         body: 'Wornora uses passwordless 6-digit Email OTP verification. Enter your email on the Sign In page and enter the code sent to your inbox.',
       },
       {
-        heading: 'Can I track or cancel my order?',
-        body: 'Yes. Visit My Account → Orders to view live order status, tracking links, and cancel eligible COD orders before shipment.',
+        heading: 'Can I track, cancel, or return my order?',
+        body: 'Yes. Use Track Order with your order number and email/phone, or sign in to My Account → Orders to view live tracking, cancel eligible orders before shipment, and request 7-day returns after delivery.',
+      },
+      {
+        heading: 'How do coupons and free shipping work?',
+        body: 'Visit Offers & Coupons or apply active promo codes directly in your shopping cart. Standard shipping is complimentary on orders of ₹1,999 or more (COD handling charges still apply to Cash on Delivery orders).',
       },
       {
         heading: 'What payment methods are accepted?',

@@ -146,10 +146,15 @@ export function filterProducts(products, filters = {}) {
     maxPrice,
     inStockOnly,
     saleOnly,
+    color,
+    style,
+    minRating,
     search,
   } = filters;
 
   const query = search ? search.trim().toLowerCase() : '';
+  const colorTarget = color ? color.trim().toLowerCase() : '';
+  const styleTarget = style ? style.trim().toLowerCase() : '';
 
   return products.filter((p) => {
     if (category && p.category !== category) return false;
@@ -157,13 +162,22 @@ export function filterProducts(products, filters = {}) {
     if (sizes.length && !sizes.some((s) => p.sizes.includes(s))) return false;
     if (inStockOnly && !isInStock(p)) return false;
     if (saleOnly && getDiscountPercent(p) <= 0) return false;
+    if (colorTarget && !(p.colors || []).some((c) => c.name?.toLowerCase().includes(colorTarget))) {
+      return false;
+    }
+    if (styleTarget && !(p.style || '').toLowerCase().includes(styleTarget)) {
+      return false;
+    }
+    if (minRating != null && (p.rating || 0) < Number(minRating)) {
+      return false;
+    }
 
     const effective = getEffectivePrice(p);
     if (minPrice != null && effective < minPrice) return false;
     if (maxPrice != null && effective > maxPrice) return false;
 
     if (query) {
-      const haystack = `${p.name} ${p.description} ${p.style} ${p.material} ${p.subcategoryName} ${p.categoryName} ${p.tags.join(' ')} ${p.colors.map((color) => color.name).join(' ')}`.toLowerCase();
+      const haystack = `${p.name} ${p.description} ${p.style} ${p.material} ${p.subcategoryName} ${p.categoryName} ${p.tags.join(' ')} ${p.colors.map((c) => c.name).join(' ')}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;

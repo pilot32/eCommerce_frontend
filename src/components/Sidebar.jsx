@@ -12,10 +12,13 @@ const navItems = [
   { path: '/admin/subcategories', label: 'Subcategories', icon: categoriesIcon },
   { path: '/admin/products', label: 'Products', icon: productsIcon },
   { path: '/admin/orders', label: 'Orders', icon: productsIcon },
+  { path: '/admin/returns', label: 'Returns & Refunds', icon: productsIcon },
   { path: '/admin/inventory', label: 'Inventory', icon: productsIcon },
   { path: '/admin/coupons', label: 'Coupons', icon: couponIcon },
   { path: '/admin/customers', label: 'Customers', icon: dashboardIcon },
   { path: '/admin/reviews', label: 'Reviews', icon: categoriesIcon },
+  { path: '/admin/inquiries', label: 'Support & Newsletter', icon: dashboardIcon },
+  { path: '/admin/audit-logs', label: 'Audit Logs', icon: dashboardIcon },
 ];
 
 const homeContentItems = [

@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { categoryApi } from '../services/categoryApi';
+import { uploadImages } from '../services/productApi';
 import { clearCategoriesCache } from '../services/catalog';
 import { useToast } from '../context/ToastContext';
+import ContentImageInput from '../components/admin/ContentImageInput';
 
 export default function Categories() {
   const { addToast } = useToast();
@@ -10,7 +12,9 @@ export default function Categories() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
   const [form, setForm] = useState({ name: '', slug: '', isActive: true, image: '' });
+  const [imageFile, setImageFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const fetchCategories = async () => {
@@ -32,23 +36,31 @@ export default function Categories() {
 
   const resetForm = () => {
     setForm({ name: '', slug: '', isActive: true, image: '' });
+    setImageFile(null);
     setEditingId(null);
     setShowForm(false);
     setError('');
   };
 
-const handleSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     const trimmedSlug = form.slug.trim().toLowerCase();
-    const payload = {
-      name: form.name.trim(),
-      isActive: form.isActive,
-      image: form.image.trim(),
-      ...(trimmedSlug ? { slug: trimmedSlug } : {}),
-    };
     try {
+      let imageUrl = form.image.trim();
+      if (imageFile) {
+        const uploadRes = await uploadImages(imageFile);
+        const uploadedUrl = uploadRes.data?.result?.secure_url;
+        if (!uploadedUrl) throw new Error('Image upload failed. Please try again.');
+        imageUrl = uploadedUrl;
+      }
+      const payload = {
+        name: form.name.trim(),
+        isActive: form.isActive,
+        image: imageUrl,
+        ...(trimmedSlug ? { slug: trimmedSlug } : {}),
+      };
       if (editingId) {
         await categoryApi.update(editingId, payload);
         addToast('Category updated successfully!', 'success');
@@ -60,7 +72,7 @@ const handleSubmit = async (e) => {
       clearCategoriesCache();
       fetchCategories();
     } catch (err) {
-      const msg = err.response?.data?.message || 'Operation failed';
+      const msg = err.response?.data?.message || err.message || 'Operation failed';
       setError(msg);
       addToast(msg, 'error');
     } finally {
@@ -75,6 +87,7 @@ const handleSubmit = async (e) => {
       isActive: cat.isActive ?? true,
       image: cat.image || '',
     });
+    setImageFile(null);
     setEditingId(cat._id);
     setShowForm(true);
   };
@@ -106,20 +119,35 @@ const handleSubmit = async (e) => {
     }
   };
 
+  const filteredCategories = categories.filter((cat) => {
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return `${cat.name || ''} ${cat.slug || ''}`.toLowerCase().includes(q);
+  });
+
   if (loading) {
     return <p className="text-gray-500">Loading categories...</p>;
   }
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Categories</h1>
-        <button
-          onClick={() => { resetForm(); setShowForm(true); }}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          Add Category
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search categories..."
+            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            onClick={() => { resetForm(); setShowForm(true); }}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            Add Category
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -156,11 +184,12 @@ const handleSubmit = async (e) => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Image URL (optional if uploading)</label>
                 <input
                   type="url"
                   value={form.image}
                   onChange={(e) => setForm({ ...form, image: e.target.value })}
+                  placeholder="https://..."
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -174,6 +203,15 @@ const handleSubmit = async (e) => {
                   />
                   <span className="text-sm font-medium text-gray-700">Active</span>
                 </label>
+              </div>
+              <div className="md:col-span-2">
+                <ContentImageInput
+                  image={form.image}
+                  file={imageFile}
+                  onChange={setImageFile}
+                  disabled={submitting}
+                  category
+                />
               </div>
             </div>
             <div className="flex gap-3">
@@ -209,12 +247,12 @@ const handleSubmit = async (e) => {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {categories.length === 0 ? (
+            {filteredCategories.length === 0 ? (
               <tr>
                 <td colSpan="5" className="text-center py-8 text-gray-500">No categories found</td>
               </tr>
             ) : (
-              categories.map((cat) => (
+              filteredCategories.map((cat) => (
                 <tr key={cat._id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 text-sm font-medium text-gray-900">{cat.name}</td>
                   <td className="px-6 py-4 text-sm text-gray-500">{cat.slug || '-'}</td>

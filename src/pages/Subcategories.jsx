@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { subcategoryApi } from '../services/subcategoryApi';
 import { categoryApi } from '../services/categoryApi';
+import { uploadImages } from '../services/productApi';
 import { clearCategoriesCache } from '../services/catalog';
 import { useToast } from '../context/ToastContext';
+import ContentImageInput from '../components/admin/ContentImageInput';
 
 const getId = (value) => (value && typeof value === 'object' ? value._id : value);
 
@@ -16,7 +18,9 @@ export default function Subcategories() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [filterCategory, setFilterCategory] = useState('');
+  const [search, setSearch] = useState('');
   const [form, setForm] = useState({ name: '', categoryId: '', image: '', isActive: true });
+  const [imageFile, setImageFile] = useState(null);
 
   const fetchSubcategories = async () => {
     setLoading(true);
@@ -53,6 +57,7 @@ export default function Subcategories() {
 
   const resetForm = () => {
     setForm({ name: '', categoryId: '', image: '', isActive: true });
+    setImageFile(null);
     setEditingId(null);
     setShowForm(false);
     setError('');
@@ -62,13 +67,20 @@ export default function Subcategories() {
     e.preventDefault();
     setError('');
     setSubmitting(true);
-    const payload = {
-      name: form.name.trim(),
-      categoryId: getId(form.categoryId) || '',
-      image: form.image.trim(),
-      isActive: form.isActive,
-    };
     try {
+      let imageUrl = form.image.trim();
+      if (imageFile) {
+        const uploadRes = await uploadImages(imageFile);
+        const uploadedUrl = uploadRes.data?.result?.secure_url;
+        if (!uploadedUrl) throw new Error('Image upload failed. Please try again.');
+        imageUrl = uploadedUrl;
+      }
+      const payload = {
+        name: form.name.trim(),
+        categoryId: getId(form.categoryId) || '',
+        image: imageUrl,
+        isActive: form.isActive,
+      };
       if (editingId) {
         await subcategoryApi.update(editingId, payload);
         addToast('Subcategory updated successfully!', 'success');
@@ -80,7 +92,7 @@ export default function Subcategories() {
       clearCategoriesCache();
       fetchSubcategories();
     } catch (err) {
-      const msg = err.response?.data?.message || 'Operation failed';
+      const msg = err.response?.data?.message || err.message || 'Operation failed';
       setError(msg);
       addToast(msg, 'error');
     } finally {
@@ -95,6 +107,7 @@ export default function Subcategories() {
       image: sub.image || '',
       isActive: sub.isActive ?? true,
     });
+    setImageFile(null);
     setEditingId(sub._id);
     setShowForm(true);
   };
@@ -132,13 +145,19 @@ export default function Subcategories() {
     return cat ? cat.name : '-';
   };
 
+  const filteredSubcategories = subcategories.filter((sub) => {
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return `${sub.name || ''} ${getCategoryName(sub.categoryId)}`.toLowerCase().includes(q);
+  });
+
   if (loading) {
     return <p className="text-gray-500">Loading subcategories...</p>;
   }
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Subcategories</h1>
         <button
           onClick={() => { resetForm(); setShowForm(true); }}
@@ -148,8 +167,8 @@ export default function Subcategories() {
         </button>
       </div>
 
-      {/* Category Filter */}
-      <div className="mb-4">
+      {/* Category & Search Filter */}
+      <div className="mb-4 flex flex-wrap gap-3">
         <select
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
@@ -160,6 +179,13 @@ export default function Subcategories() {
             <option key={cat._id} value={cat._id}>{cat.name}</option>
           ))}
         </select>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search subcategories..."
+          className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
       </div>
 
       {error && (
@@ -198,11 +224,12 @@ export default function Subcategories() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Image URL (optional if uploading)</label>
                 <input
                   type="url"
                   value={form.image}
                   onChange={(e) => setForm({ ...form, image: e.target.value })}
+                  placeholder="https://..."
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -216,6 +243,15 @@ export default function Subcategories() {
                   />
                   <span className="text-sm font-medium text-gray-700">Active</span>
                 </label>
+              </div>
+              <div className="md:col-span-2">
+                <ContentImageInput
+                  image={form.image}
+                  file={imageFile}
+                  onChange={setImageFile}
+                  disabled={submitting}
+                  category
+                />
               </div>
             </div>
             <div className="flex gap-3">
@@ -251,14 +287,14 @@ export default function Subcategories() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {subcategories.length === 0 ? (
+            {filteredSubcategories.length === 0 ? (
               <tr>
                 <td colSpan="5" className="text-center py-8 text-gray-500">
                   No subcategories found
                 </td>
               </tr>
             ) : (
-              subcategories.map((sub) => (
+              filteredSubcategories.map((sub) => (
                 <tr key={sub._id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 text-sm font-medium text-gray-900">{sub.name}</td>
                   <td className="px-6 py-4 text-sm text-gray-500">{getCategoryName(sub.categoryId)}</td>

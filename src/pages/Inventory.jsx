@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { useToast } from '../context/ToastContext';
+import { formatDate } from '../utils/format';
 
 export default function Inventory() {
   const { addToast } = useToast();
@@ -13,8 +14,10 @@ export default function Inventory() {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [draftStock, setDraftStock] = useState({});
+  const [draftReason, setDraftReason] = useState({});
   const [savingId, setSavingId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [historyModal, setHistoryModal] = useState({ open: false, productName: '', loading: false, items: [] });
 
   const fetchInventory = useCallback(
     async (nextFilter = filter, nextSearch = appliedSearch, nextPage = page) => {
@@ -57,13 +60,27 @@ export default function Inventory() {
 
     setSavingId(product._id);
     try {
-      await adminApi.updateInventoryStock(product._id, { stock: nextValue });
+      const reason = (draftReason[product._id] || '').trim() || 'Manual adjustment';
+      await adminApi.updateInventoryStock(product._id, { stock: nextValue, reason });
       addToast(`Updated stock for ${product.name}`, 'success');
+      setDraftReason((prev) => ({ ...prev, [product._id]: '' }));
       await fetchInventory(filter, appliedSearch, page);
     } catch (err) {
       addToast(err.response?.data?.message || 'Stock update failed', 'error');
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleOpenHistory = async (product) => {
+    setHistoryModal({ open: true, productName: product.name, loading: true, items: [] });
+    try {
+      const res = await adminApi.getInventoryHistory(product._id);
+      const history = res.data?.history || res.data?.data?.history || [];
+      setHistoryModal({ open: true, productName: product.name, loading: false, items: history });
+    } catch (err) {
+      addToast(err.response?.data?.message || 'Failed to load stock history', 'error');
+      setHistoryModal((prev) => ({ ...prev, loading: false }));
     }
   };
 
@@ -205,17 +222,36 @@ export default function Inventory() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <input
-                          type="number"
-                          min="0"
-                          value={draftStock[product._id] ?? '0'}
-                          onChange={(e) =>
-                            setDraftStock((prev) => ({ ...prev, [product._id]: e.target.value }))
-                          }
-                          className="w-24 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            value={draftStock[product._id] ?? '0'}
+                            onChange={(e) =>
+                              setDraftStock((prev) => ({ ...prev, [product._id]: e.target.value }))
+                            }
+                            className="w-24 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                          <input
+                            type="text"
+                            value={draftReason[product._id] ?? ''}
+                            onChange={(e) =>
+                              setDraftReason((prev) => ({ ...prev, [product._id]: e.target.value }))
+                            }
+                            placeholder="Reason (optional)"
+                            maxLength={120}
+                            className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-6 py-4 text-right space-x-3">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenHistory(product)}
+                          className="text-sm font-medium text-gray-600 hover:text-gray-900"
+                        >
+                          History
+                        </button>
                         <button
                           type="button"
                           disabled={
@@ -259,6 +295,50 @@ export default function Inventory() {
             >
               Next
             </button>
+          </div>
+        </div>
+      )}
+
+      {historyModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Stock Adjustment History</h2>
+                <p className="text-sm text-gray-500">{historyModal.productName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryModal({ open: false, productName: '', loading: false, items: [] })}
+                className="rounded-md bg-gray-100 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-200"
+              >
+                Close
+              </button>
+            </div>
+            {historyModal.loading ? (
+              <p className="py-6 text-sm text-gray-500">Loading history...</p>
+            ) : historyModal.items.length === 0 ? (
+              <p className="py-6 text-sm text-gray-500">No stock adjustment records yet.</p>
+            ) : (
+              <div className="divide-y divide-gray-200">
+                {historyModal.items.map((entry) => (
+                  <div key={entry._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                    <div>
+                      <p className="font-medium text-gray-900">
+                        {entry.previousStock} &rarr; {entry.newStock}{' '}
+                        <span className={entry.delta >= 0 ? 'text-green-600' : 'text-red-600'}>
+                          ({entry.delta >= 0 ? `+${entry.delta}` : entry.delta})
+                        </span>
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {entry.reason || 'Manual adjustment'} · {entry.adminEmail || 'Admin'}
+                      </p>
+                    </div>
+                    <span className="text-xs text-gray-500">{formatDate(entry.createdAt)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

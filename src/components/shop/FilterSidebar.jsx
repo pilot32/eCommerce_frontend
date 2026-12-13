@@ -22,7 +22,15 @@ const parsePriceInput = (raw) => {
  * @param {() => void} props.onClearAll
  * @param {number} [props.resetSignal] - increments when all filters are cleared
  */
-export default function FilterSidebar({ filters, onChange, onClearAll, resetSignal = 0, className }) {
+export default function FilterSidebar({
+  filters,
+  onChange,
+  onClearAll,
+  resetSignal = 0,
+  availableColors = [],
+  availableStyles = [],
+  className,
+}) {
   const inStockId = useId();
   const minId = useId();
   const maxId = useId();
@@ -271,6 +279,96 @@ export default function FilterSidebar({ filters, onChange, onClearAll, resetSign
           <span>In stock only</span>
         </label>
       </div>
+
+      {/* Minimum Rating */}
+      <fieldset className="space-y-2.5">
+        <legend className="mb-1 font-accent text-sm font-semibold uppercase tracking-[0.12em] text-ink">
+          Customer Rating
+        </legend>
+        {[
+          { value: undefined, label: 'Any rating' },
+          { value: 4, label: '4★ & above' },
+          { value: 3, label: '3★ & above' },
+        ].map((option) => (
+          <label
+            key={option.label}
+            className="flex min-h-9 cursor-pointer items-center gap-2.5 text-ink-soft"
+          >
+            <input
+              type="radio"
+              name="shop-rating"
+              checked={
+                option.value === undefined
+                  ? filters.minRating == null
+                  : Number(filters.minRating) === option.value
+              }
+              onChange={() => onChange({ minRating: option.value })}
+              className="h-4 w-4 accent-gold"
+            />
+            <span className="text-sm">{option.label}</span>
+          </label>
+        ))}
+      </fieldset>
+
+      {/* Colour */}
+      {(availableColors.length > 0 || filters.color) && (
+        <fieldset className="space-y-2.5">
+          <legend className="mb-1 font-accent text-sm font-semibold uppercase tracking-[0.12em] text-ink">
+            Colour
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {(availableColors.length > 0 ? availableColors : [filters.color]).map((colorName) => {
+              const active = filters.color?.toLowerCase() === colorName.toLowerCase();
+              return (
+                <button
+                  key={colorName}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChange({ color: active ? undefined : colorName })}
+                  className={cn(
+                    'rounded-btn border px-3 py-1.5 font-accent text-xs transition-colors',
+                    active
+                      ? 'border-gold bg-gold text-ink shadow-soft'
+                      : 'border-sand bg-cream text-ink-soft hover:border-gold'
+                  )}
+                >
+                  {colorName}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+
+      {/* Style */}
+      {(availableStyles.length > 0 || filters.style) && (
+        <fieldset className="space-y-2.5">
+          <legend className="mb-1 font-accent text-sm font-semibold uppercase tracking-[0.12em] text-ink">
+            Style &amp; Occasion
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {(availableStyles.length > 0 ? availableStyles : [filters.style]).map((styleName) => {
+              const active = filters.style?.toLowerCase() === styleName.toLowerCase();
+              return (
+                <button
+                  key={styleName}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChange({ style: active ? undefined : styleName })}
+                  className={cn(
+                    'rounded-btn border px-3 py-1.5 font-accent text-xs transition-colors',
+                    active
+                      ? 'border-gold bg-gold text-ink shadow-soft'
+                      : 'border-sand bg-cream text-ink-soft hover:border-gold'
+                  )}
+                >
+                  {styleName}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
     </div>
   );
 }

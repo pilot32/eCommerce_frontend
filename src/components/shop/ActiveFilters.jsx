@@ -85,6 +85,30 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
     });
   }
 
+  if (filters.color) {
+    chips.push({
+      key: 'color',
+      label: `Colour: ${filters.color}`,
+      onRemove: () => onChange({ color: undefined }),
+    });
+  }
+
+  if (filters.style) {
+    chips.push({
+      key: 'style',
+      label: `Style: ${filters.style}`,
+      onRemove: () => onChange({ style: undefined }),
+    });
+  }
+
+  if (filters.minRating != null) {
+    chips.push({
+      key: 'minRating',
+      label: `${filters.minRating}★ & above`,
+      onRemove: () => onChange({ minRating: undefined }),
+    });
+  }
+
   if (filters.search) {
     chips.push({
       key: 'search',

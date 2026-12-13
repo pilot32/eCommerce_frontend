@@ -11,6 +11,7 @@ const formatStatus = (status) => String(status || '')
 
 const EMPTY_DASHBOARD = {
   metrics: {},
+  revenueByDay: [],
   recentOrders: [],
   lowStockProducts: [],
   topSellingProducts: [],
@@ -40,11 +41,20 @@ export default function Dashboard() {
   if (loading) return <p className="text-gray-500">Loading dashboard...</p>;
 
   const metrics = dashboard.metrics || {};
+  const revenueByDay = Array.isArray(dashboard.revenueByDay) ? dashboard.revenueByDay : [];
+  const maxDailyRevenue = Math.max(
+    1,
+    ...revenueByDay.map((day) => Number(day.revenue) || 0)
+  );
   const cards = [
     { label: 'Delivered Revenue', value: formatCurrency(metrics.totalRevenue || 0), color: 'bg-emerald-500' },
     { label: 'Total Orders', value: metrics.totalOrders || 0, color: 'bg-blue-500' },
     { label: 'Orders to Process', value: metrics.pendingOrders || 0, color: 'bg-amber-500' },
     { label: 'Customers', value: metrics.totalCustomers || 0, color: 'bg-violet-500' },
+    { label: 'Active Products', value: `${metrics.activeProducts || 0} / ${metrics.totalProducts || 0}`, color: 'bg-indigo-500' },
+    { label: 'Active Coupons', value: `${metrics.activeCoupons || 0} / ${metrics.totalCoupons || 0}`, color: 'bg-pink-500' },
+    { label: 'Open Returns', value: metrics.openReturnsCount || 0, color: 'bg-orange-500', to: '/admin/returns' },
+    { label: 'Open Inquiries', value: metrics.openInquiriesCount || 0, color: 'bg-rose-500', to: '/admin/inquiries' },
   ];
 
   return (
@@ -57,6 +67,12 @@ export default function Dashboard() {
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => navigate('/admin/orders')} className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700">
             View Orders
+          </button>
+          <button type="button" onClick={() => navigate('/admin/returns')} className="px-4 py-2 bg-gray-100 text-gray-800 rounded-md text-sm font-medium hover:bg-gray-200">
+            Returns ({metrics.openReturnsCount || 0})
+          </button>
+          <button type="button" onClick={() => navigate('/admin/inquiries')} className="px-4 py-2 bg-gray-100 text-gray-800 rounded-md text-sm font-medium hover:bg-gray-200">
+            Inquiries ({metrics.openInquiriesCount || 0})
           </button>
           <button type="button" onClick={() => navigate('/admin/inventory')} className="px-4 py-2 bg-gray-100 text-gray-800 rounded-md text-sm font-medium hover:bg-gray-200">
             Inventory
@@ -74,13 +90,47 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
         {cards.map((card) => (
-          <div key={card.label} className="bg-white rounded-lg shadow p-5">
+          <div
+            key={card.label}
+            onClick={() => card.to && navigate(card.to)}
+            className={`bg-white rounded-lg shadow p-5 ${card.to ? 'cursor-pointer hover:ring-1 hover:ring-blue-400' : ''}`}
+          >
             <span className={`inline-block h-3 w-3 rounded-full ${card.color}`} />
             <p className="text-sm text-gray-500 mt-3">{card.label}</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">{card.value}</p>
           </div>
         ))}
       </div>
+
+      <section className="bg-white rounded-lg shadow overflow-hidden mb-6">
+        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+          <h2 className="font-semibold text-gray-900">Last 7 Days Revenue &amp; Orders</h2>
+          <span className="text-xs text-gray-500">Confirmed, shipped &amp; delivered orders</span>
+        </div>
+        {revenueByDay.length ? (
+          <div className="p-5 space-y-3">
+            {revenueByDay.map((day) => {
+              const widthPct = Math.round(((Number(day.revenue) || 0) / maxDailyRevenue) * 100);
+              return (
+                <div key={day._id} className="grid grid-cols-12 items-center gap-3 text-sm">
+                  <span className="col-span-3 sm:col-span-2 font-medium text-gray-700">{day._id}</span>
+                  <div className="col-span-5 sm:col-span-6 h-2.5 rounded-full bg-gray-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-blue-600"
+                      style={{ width: `${Math.max(4, widthPct)}%` }}
+                    />
+                  </div>
+                  <span className="col-span-4 text-right text-gray-700">
+                    {formatCurrency(day.revenue || 0)} · {day.orders || 0} order{day.orders === 1 ? '' : 's'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="px-5 py-6 text-sm text-gray-500">No sales recorded in the past 7 days.</p>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
         <section className="bg-white rounded-lg shadow overflow-hidden">

@@ -24,12 +24,16 @@ const hasActiveFilters = (params = {}) =>
       params.minPrice !== undefined ||
       params.maxPrice !== undefined ||
       params.inStock ||
+      params.color ||
+      params.style ||
+      params.size ||
+      params.minRating !== undefined ||
       params.categoryId ||
       params.subcategoryId ||
       params.featured !== undefined
   );
 
-export function loadCatalog({ force = false, params = {} } = {}) {
+export function loadCatalogResult({ force = false, params = {} } = {}) {
   const key = cacheKey(params);
   if (cache.has(key) && !force) return cache.get(key);
 
@@ -38,19 +42,25 @@ export function loadCatalog({ force = false, params = {} } = {}) {
     .then((res) => {
       const raw = res.data?.products || res.data || [];
       const list = Array.isArray(raw) ? raw : [];
-      return list.map(normalizeProduct).filter(Boolean);
+      const products = list.map(normalizeProduct).filter(Boolean);
+      const pagination = res.data?.pagination || null;
+      return { products, pagination };
     })
     .catch((err) => {
       // Only fall back to sample products when the API itself is unreachable
       // on an unfiltered catalogue load; never mask 0-result or invalid filters.
       if (!err?.response && !hasActiveFilters(params)) {
-        return SAMPLE_PRODUCTS;
+        return { products: SAMPLE_PRODUCTS, pagination: null };
       }
-      return [];
+      return { products: [], pagination: null };
     });
 
   cache.set(key, request);
   return request;
+}
+
+export function loadCatalog({ force = false, params = {} } = {}) {
+  return loadCatalogResult({ force, params }).then((result) => result.products);
 }
 
 export function clearCatalogCache() {

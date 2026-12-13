@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, Truck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, ChevronUp, ExternalLink, RotateCcw, Truck } from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
@@ -25,6 +26,14 @@ const STATUS_VARIANT = {
 };
 
 const CANCELLABLE_STATUSES = ['PLACED', 'CONFIRMED'];
+const RETURN_REASONS = [
+  'Size or fit issue',
+  'Received wrong item',
+  'Item damaged or defective',
+  'Colour / style mismatch',
+  'Quality did not match expectation',
+  'Other',
+];
 
 const formatStatus = (status) =>
   String(status || 'Pending')
@@ -35,8 +44,10 @@ const formatStatus = (status) =>
 
 const normalizeOrderItem = (item) => {
   const variantParts = [item.selectedSize, item.selectedColor].filter(Boolean);
+  const rawProductId = item.productId?._id || item.productId || '';
   return {
-    _id: `${item._id || item.productId?._id || item.productId || item.name}-${item.selectedSize || ''}-${item.selectedColor || ''}`,
+    _id: `${item._id || rawProductId || item.name}-${item.selectedSize || ''}-${item.selectedColor || ''}`,
+    productId: rawProductId ? String(rawProductId) : '',
     name: item.name || item.productName || item.productId?.name || 'Product',
     image: item.image || item.productImage || item.productId?.images?.[0] || '',
     variant: item.variant || variantParts.join(' · '),
@@ -50,6 +61,7 @@ const normalizeOrder = (order) => ({
   id: order.orderNumber || order.id || order._id,
   status: order.orderStatus || order.status || 'Pending',
   date: order.createdAt || order.date,
+  deliveryDate: order.deliveryDate || order.updatedAt || order.createdAt,
   subTotal: order.subTotal,
   discountAmount: order.discountAmount || 0,
   deliveryCharges: order.deliveryCharges || 0,
@@ -65,19 +77,35 @@ const normalizeOrder = (order) => ({
 });
 
 /** A single expandable order card. */
-function OrderRow({ order, onOrderUpdated }) {
+function OrderRow({ order, returnRequest, nowMs, onOrderUpdated, onReturnCreated }) {
   const { addToast } = useToast();
   const [expanded, setExpanded] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [showReturnForm, setShowReturnForm] = useState(false);
+  const [returnReason, setReturnReason] = useState(RETURN_REASONS[0]);
+  const [preferredResolution, setPreferredResolution] = useState('REFUND');
+  const [returnComments, setReturnComments] = useState('');
+  const [submittingReturn, setSubmittingReturn] = useState(false);
 
   const viewOrder = normalizeOrder(order);
   const itemCount = viewOrder.items.reduce((sum, item) => sum + item.qty, 0);
+  const normalizedStatus = String(viewOrder.status).toUpperCase();
   const canCancel =
     Boolean(viewOrder._id) &&
-    CANCELLABLE_STATUSES.includes(String(viewOrder.status).toUpperCase()) &&
+    CANCELLABLE_STATUSES.includes(normalizedStatus) &&
     viewOrder.paymentStatus !== 'PAID';
+
+  const daysSinceDelivery = viewOrder.deliveryDate
+    ? (nowMs - new Date(viewOrder.deliveryDate).getTime()) / (1000 * 60 * 60 * 24)
+    : 999;
+  const hasActiveReturn = Boolean(returnRequest && returnRequest.status !== 'REJECTED');
+  const canRequestReturn =
+    Boolean(viewOrder._id) &&
+    normalizedStatus === 'DELIVERED' &&
+    daysSinceDelivery <= 7 &&
+    !hasActiveReturn;
 
   const handleCancelOrder = async () => {
     setCancelling(true);
@@ -95,15 +123,50 @@ function OrderRow({ order, onOrderUpdated }) {
     }
   };
 
+  const handleRequestReturn = async (e) => {
+    e.preventDefault();
+    setSubmittingReturn(true);
+    try {
+      await orderApi.requestReturn(viewOrder._id, {
+        reason: returnReason,
+        preferredResolution,
+        comments: returnComments.trim(),
+      });
+      addToast(`Return request submitted for ${viewOrder.id}`, 'success');
+      setShowReturnForm(false);
+      setReturnComments('');
+      await onReturnCreated?.();
+      await onOrderUpdated?.();
+    } catch (err) {
+      addToast(err.response?.data?.message || 'Could not submit return request', 'error');
+    } finally {
+      setSubmittingReturn(false);
+    }
+  };
+
   return (
     <Card className="overflow-hidden p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <h3 className="break-all font-heading text-lg text-ink">{viewOrder.id}</h3>
+            {viewOrder._id ? (
+              <Link
+                to={`/orders/${viewOrder._id}`}
+                className="break-all font-heading text-lg text-ink hover:text-gold-dark hover:underline"
+              >
+                {viewOrder.id}
+              </Link>
+            ) : (
+              <h3 className="break-all font-heading text-lg text-ink">{viewOrder.id}</h3>
+            )}
             <Badge variant={STATUS_VARIANT[viewOrder.status] || 'neutral'}>
               {formatStatus(viewOrder.status)}
             </Badge>
+            {returnRequest && (
+              <Badge variant={returnRequest.status === 'REJECTED' ? 'sale' : 'gold'}>
+                Return: {formatStatus(returnRequest.status)}
+              </Badge>
+            )}
           </div>
           <p className="mt-1 text-sm text-ink-mute">{formatDate(viewOrder.date)}</p>
           {viewOrder.paymentMethod && (
@@ -154,18 +217,38 @@ function OrderRow({ order, onOrderUpdated }) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        {canCancel ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setConfirmCancel((prev) => !prev)}
-            className="text-maroon hover:bg-maroon/10"
-          >
-            Cancel Order
-          </Button>
-        ) : (
-          <span />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canCancel && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmCancel((prev) => !prev)}
+              className="text-maroon hover:bg-maroon/10"
+            >
+              Cancel Order
+            </Button>
+          )}
+          {canRequestReturn && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<RotateCcw size={14} />}
+              onClick={() => setShowReturnForm((prev) => !prev)}
+              className="text-gold-dark hover:bg-gold-glow/60"
+            >
+              Request Return
+            </Button>
+          )}
+          {viewOrder._id && (
+            <Button
+              variant="ghost"
+              size="sm"
+              to={`/orders/${viewOrder._id}`}
+            >
+              View Receipt
+            </Button>
+          )}
+        </div>
 
         <Button
           variant="ghost"
@@ -177,6 +260,66 @@ function OrderRow({ order, onOrderUpdated }) {
           {expanded ? 'Hide Details' : 'View Details'}
         </Button>
       </div>
+
+      {showReturnForm && canRequestReturn && (
+        <form onSubmit={handleRequestReturn} className="mt-3 space-y-3 rounded-input border border-gold/40 bg-ivory p-4">
+          <p className="font-accent text-sm font-semibold text-ink">
+            Request Return / Exchange for {viewOrder.id}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-ink-soft mb-1">Reason</label>
+              <select
+                value={returnReason}
+                onChange={(e) => setReturnReason(e.target.value)}
+                className="w-full rounded-input border border-sand bg-cream px-3 py-2 text-sm text-ink focus:border-gold focus:outline-none"
+              >
+                {RETURN_REASONS.map((reason) => (
+                  <option key={reason} value={reason}>
+                    {reason}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-ink-soft mb-1">Preferred Resolution</label>
+              <select
+                value={preferredResolution}
+                onChange={(e) => setPreferredResolution(e.target.value)}
+                className="w-full rounded-input border border-sand bg-cream px-3 py-2 text-sm text-ink focus:border-gold focus:outline-none"
+              >
+                <option value="REFUND">Refund</option>
+                <option value="EXCHANGE">Size / Product Exchange</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-ink-soft mb-1">Additional notes (optional)</label>
+            <textarea
+              rows={2}
+              value={returnComments}
+              onChange={(e) => setReturnComments(e.target.value)}
+              maxLength={800}
+              placeholder="Share details so our team can review quickly..."
+              className="w-full rounded-input border border-sand bg-cream px-3 py-2 text-sm text-ink placeholder:text-ink-mute focus:border-gold focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={submittingReturn}>
+              Submit Return Request
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={submittingReturn}
+              onClick={() => setShowReturnForm(false)}
+            >
+              Close
+            </Button>
+          </div>
+        </form>
+      )}
 
       {confirmCancel && canCancel && (
         <div className="mt-3 rounded-input border border-maroon/25 bg-maroon/5 p-4 space-y-3">
@@ -217,15 +360,33 @@ function OrderRow({ order, onOrderUpdated }) {
           <ul className="divide-y divide-sand/70">
             {viewOrder.items.map((item) => (
               <li key={item._id} className="flex items-center gap-4 py-3">
-                <SmartImage
-                  src={item.image}
-                  alt={item.name}
-                  className="h-16 w-16 shrink-0 rounded-image"
-                />
+                <Link
+                  to={item.productId ? `/product/${item.productId}` : '/shop'}
+                  className="shrink-0"
+                >
+                  <SmartImage
+                    src={item.image}
+                    alt={item.name}
+                    className="h-16 w-16 shrink-0 rounded-image"
+                  />
+                </Link>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-ink">{item.name}</p>
+                  <Link
+                    to={item.productId ? `/product/${item.productId}` : '/shop'}
+                    className="block truncate font-medium text-ink hover:text-gold-dark hover:underline"
+                  >
+                    {item.name}
+                  </Link>
                   {item.variant && (
                     <p className="text-sm text-ink-mute">{item.variant}</p>
+                  )}
+                  {normalizedStatus === 'DELIVERED' && item.productId && (
+                    <Link
+                      to={`/product/${item.productId}#reviews`}
+                      className="mt-1 inline-block font-accent text-xs font-semibold text-gold-dark hover:text-ink hover:underline"
+                    >
+                      Write a Review
+                    </Link>
                   )}
                 </div>
                 <p className="shrink-0 text-sm text-ink-soft">
@@ -288,6 +449,34 @@ function OrderRow({ order, onOrderUpdated }) {
  * or a friendly empty state when there are no orders.
  */
 export default function OrderHistory({ orders = [], loading = false, signedIn = true, onOrderUpdated }) {
+  const [statusTab, setStatusTab] = useState('ALL');
+  const [returns, setReturns] = useState([]);
+  const [nowMs] = useState(() => Date.now());
+
+  const fetchReturns = async () => {
+    if (!signedIn) return;
+    try {
+      const res = await orderApi.getMyReturns();
+      setReturns(res.data?.returns || []);
+    } catch {
+      // Non-blocking fallback
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    if (!signedIn) return;
+    orderApi
+      .getMyReturns()
+      .then((res) => {
+        if (active) setReturns(res.data?.returns || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [signedIn]);
+
   if (!signedIn) {
     return (
       <EmptyState
@@ -316,15 +505,70 @@ export default function OrderHistory({ orders = [], loading = false, signedIn = 
     );
   }
 
+  const returnByOrderId = {};
+  for (const ret of returns) {
+    const key = String(ret.orderId?._id || ret.orderId || '');
+    if (key && !returnByOrderId[key]) {
+      returnByOrderId[key] = ret;
+    }
+  }
+
+  const filteredOrders = orders.filter((order) => {
+    const status = String(order.orderStatus || order.status || '').toUpperCase();
+    if (statusTab === 'ACTIVE') {
+      return ['PENDING', 'PLACED', 'CONFIRMED', 'SHIPPED', 'OUT_FOR_DELIVERY'].includes(status);
+    }
+    if (statusTab === 'DELIVERED') {
+      return status === 'DELIVERED';
+    }
+    if (statusTab === 'CLOSED') {
+      return ['CANCELLED', 'RETURNED'].includes(status);
+    }
+    return true;
+  });
+
+  const tabs = [
+    { id: 'ALL', label: `All (${orders.length})` },
+    { id: 'ACTIVE', label: 'Active' },
+    { id: 'DELIVERED', label: 'Delivered' },
+    { id: 'CLOSED', label: 'Cancelled / Returned' },
+  ];
+
   return (
     <div className="space-y-4">
-      {orders.map((order) => (
-        <OrderRow
-          key={order.orderNumber || order.id || order._id}
-          order={order}
-          onOrderUpdated={onOrderUpdated}
-        />
-      ))}
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setStatusTab(tab.id)}
+            className={`rounded-full px-3.5 py-1.5 font-accent text-xs font-semibold transition-colors ${
+              statusTab === tab.id
+                ? 'bg-ink text-cream'
+                : 'border border-sand bg-white text-ink-soft hover:border-gold hover:text-ink'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {filteredOrders.length === 0 ? (
+        <Card className="p-6 text-center text-sm text-ink-soft">
+          No orders in this category.
+        </Card>
+      ) : (
+        filteredOrders.map((order) => (
+          <OrderRow
+            key={order.orderNumber || order.id || order._id}
+            order={order}
+            returnRequest={returnByOrderId[String(order._id || '')] || null}
+            nowMs={nowMs}
+            onOrderUpdated={onOrderUpdated}
+            onReturnCreated={fetchReturns}
+          />
+        ))
+      )}
     </div>
   );
 }

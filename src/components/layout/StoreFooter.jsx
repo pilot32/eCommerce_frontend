@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import Container from '../ui/Container';
@@ -5,8 +6,36 @@ import Logo from '../ui/Logo';
 import Icon from '../ui/Icon';
 import Button from '../ui/Button';
 import { BRAND, FOOTER_LINKS, SOCIAL_LINKS } from '../../constants/brand';
+import { supportApi } from '../../services/supportApi';
+import { useToast } from '../../context/ToastContext';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function StoreFooter() {
+  const { addToast } = useToast();
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [subscribing, setSubscribing] = useState(false);
+
+  const handleSubscribe = async (e) => {
+    e.preventDefault();
+    const email = newsletterEmail.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(email)) {
+      addToast('Please enter a valid email address.', 'error');
+      return;
+    }
+
+    setSubscribing(true);
+    try {
+      const res = await supportApi.subscribeNewsletter({ email, source: 'footer' });
+      addToast(res.data?.message || 'Subscribed to Wornora updates!', 'success');
+      setNewsletterEmail('');
+    } catch (err) {
+      addToast(err.response?.data?.message || 'Could not subscribe right now.', 'error');
+    } finally {
+      setSubscribing(false);
+    }
+  };
+
   return (
     <footer className="mt-auto bg-ink text-cream/80">
       {/* Newsletter */}
@@ -15,12 +44,23 @@ export default function StoreFooter() {
           <div>
             <h3 className="font-heading text-2xl text-cream">Join the Wornora family</h3>
             <p className="mt-1 text-sm text-cream/80">
-              Newsletter updates are coming soon. Until then, our care team can help with new drops and collection questions.
+              Receive early access to festive edits, handcrafted drops, and seasonal offers.
             </p>
           </div>
-          <div className="md:ml-auto">
-            <Button to="/contact" variant="primary">Contact us</Button>
-          </div>
+          <form onSubmit={handleSubscribe} className="flex flex-col gap-2.5 sm:flex-row md:ml-auto md:w-full md:max-w-md" noValidate>
+            <input
+              type="email"
+              value={newsletterEmail}
+              onChange={(e) => setNewsletterEmail(e.target.value)}
+              placeholder="Enter your email address"
+              aria-label="Newsletter email address"
+              required
+              className="h-11 flex-1 rounded-btn border border-cream/25 bg-cream/10 px-4 text-sm text-cream placeholder:text-cream/60 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/50"
+            />
+            <Button type="submit" variant="primary" loading={subscribing} className="shrink-0">
+              {subscribing ? 'Joining…' : 'Subscribe'}
+            </Button>
+          </form>
         </Container>
       </div>
 

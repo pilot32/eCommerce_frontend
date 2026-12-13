@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Tag, Check, X } from 'lucide-react';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
 import { couponApi } from '../../services/couponApi';
+import { formatCurrency } from '../../utils/format';
 
 /**
  * Coupon entry field. When a coupon is `applied` it shows the success
@@ -54,7 +56,9 @@ export default function CouponInput({ onApply, onRemove, applied }) {
               {applied.code} applied
             </p>
             <p className="text-xs text-ink-soft">
-              You saved on this order. Discount shown below.
+              {applied.isPreview
+                ? 'Estimated savings shown below — sign in to save on your order.'
+                : 'You saved on this order. Discount shown below.'}
             </p>
           </div>
         </div>
@@ -92,22 +96,40 @@ export default function CouponInput({ onApply, onRemove, applied }) {
         </Button>
       </div>
       {availableCoupons.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-mute">
-          <span>Available:</span>
-          {availableCoupons.slice(0, 3).map((c) => (
-            <button
-              key={c.code}
-              type="button"
-              onClick={() => {
-                setCode(c.code);
-                handleApply(c.code);
-              }}
-              title={c.description || c.code}
-              className="rounded-full border border-sand bg-ivory px-2.5 py-0.5 font-accent font-semibold text-gold-dark transition-colors hover:border-gold hover:bg-gold-glow"
-            >
-              {c.code}
-            </button>
-          ))}
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center justify-between text-xs text-ink-mute">
+            <span>Available offers:</span>
+            <Link to="/offers" className="font-accent font-semibold text-gold-dark hover:text-ink hover:underline">
+              View all ({availableCoupons.length})
+            </Link>
+          </div>
+          <div className="space-y-1.5">
+            {availableCoupons.slice(0, 3).map((c) => {
+              const valueLabel = c.discountType === 'percentage'
+                ? `${c.discountValue}% off`
+                : `${formatCurrency(c.discountValue)} off`;
+              const minLabel = c.minimumCartValue > 0 ? ` · Min ${formatCurrency(c.minimumCartValue)}` : '';
+              return (
+                <button
+                  key={c.code}
+                  type="button"
+                  onClick={() => {
+                    setCode(c.code);
+                    handleApply(c.code);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-input border border-sand bg-ivory px-3 py-2 text-left transition-colors hover:border-gold hover:bg-gold-glow"
+                >
+                  <div className="min-w-0">
+                    <span className="font-accent text-xs font-semibold text-gold-dark">{c.code}</span>
+                    <p className="truncate text-[11px] text-ink-soft">
+                      {valueLabel}{minLabel}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-accent text-[11px] font-semibold text-ink">Apply</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

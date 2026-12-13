@@ -10,4 +10,11 @@ export const adminApi = {
   deleteReview: (id) => api.delete(`/admin/reviews/${id}`),
   getLowStock: (params) => api.get('/admin/inventory/low-stock', { params }),
   updateInventoryStock: (productId, data) => api.patch(`/admin/inventory/${productId}/stock`, data),
+  getInventoryHistory: (productId) => api.get(`/admin/inventory/${productId}/history`),
+  getReturns: (params) => api.get('/admin/returns', { params }),
+  updateReturnStatus: (id, data) => api.patch(`/admin/returns/${id}/status`, data),
+  getInquiries: (params) => api.get('/admin/inquiries', { params }),
+  updateInquiryStatus: (id, data) => api.patch(`/admin/inquiries/${id}`, data),
+  getNewsletterSubscribers: (params) => api.get('/admin/newsletter', { params }),
+  getAuditLogs: (params) => api.get('/admin/audit-logs', { params }),
 };

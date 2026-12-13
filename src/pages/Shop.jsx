@@ -32,42 +32,80 @@ export default function Shop() {
   const { categories, subcategoryLookup } = useCategories();
   const [filterResetCount, setFilterResetCount] = useState(0);
 
-  // --- Read the URL into local working values ----------------------------
+  // --- Read the URL into working values ----------------------------------
   const urlCategory = searchParams.get('category') || '';
   const urlSubcategory = searchParams.get('subcategory') || '';
   const urlFilter = searchParams.get('filter') || ''; // "new" | "sale"
   const urlSearch = searchParams.get('search') || '';
   const urlSort = searchParams.get('sort') || '';
+  const urlSizesRaw = searchParams.get('sizes') || '';
+  const urlMinPriceRaw = searchParams.get('minPrice');
+  const urlMaxPriceRaw = searchParams.get('maxPrice');
+  const urlInStock = searchParams.get('inStock') === 'true';
+  const urlColor = searchParams.get('color') || '';
+  const urlStyle = searchParams.get('style') || '';
+  const urlMinRatingRaw = searchParams.get('minRating');
 
   // filter=new implies the "newest" sort unless the user picked another sort.
   const sort = urlSort || (urlFilter === 'new' ? 'newest' : 'featured');
   const saleOnly = urlFilter === 'sale';
 
-  // --- Local-only filters (size / price / availability live in state) ----
-  const [localFilters, setLocalFilters] = useState({
-    sizes: [],
-    minPrice: undefined,
-    maxPrice: undefined,
-    inStockOnly: false,
-  });
+  const parsedSizes = useMemo(
+    () => (urlSizesRaw ? urlSizesRaw.split(',').filter(Boolean) : []),
+    [urlSizesRaw]
+  );
+  const parsedMinPrice =
+    urlMinPriceRaw != null && urlMinPriceRaw !== '' && !Number.isNaN(Number(urlMinPriceRaw))
+      ? Number(urlMinPriceRaw)
+      : undefined;
+  const parsedMaxPrice =
+    urlMaxPriceRaw != null && urlMaxPriceRaw !== '' && !Number.isNaN(Number(urlMaxPriceRaw))
+      ? Number(urlMaxPriceRaw)
+      : undefined;
+  const parsedMinRating =
+    urlMinRatingRaw != null && urlMinRatingRaw !== '' && !Number.isNaN(Number(urlMinRatingRaw))
+      ? Number(urlMinRatingRaw)
+      : undefined;
 
-  // The full filter object handed to the data hook. URL-derived values are the
-  // source of truth for category/subcategory/search; the rest is local state.
   const filters = useMemo(
     () => ({
       category: urlCategory || undefined,
       subcategories: urlSubcategory ? [urlSubcategory] : [],
-      sizes: localFilters.sizes,
-      minPrice: localFilters.minPrice,
-      maxPrice: localFilters.maxPrice,
-      inStockOnly: localFilters.inStockOnly,
+      sizes: parsedSizes,
+      minPrice: parsedMinPrice,
+      maxPrice: parsedMaxPrice,
+      inStockOnly: urlInStock,
+      color: urlColor || undefined,
+      style: urlStyle || undefined,
+      minRating: parsedMinRating,
       saleOnly,
       search: urlSearch,
     }),
-    [urlCategory, urlSubcategory, urlSearch, saleOnly, localFilters]
+    [
+      urlCategory,
+      urlSubcategory,
+      parsedSizes,
+      parsedMinPrice,
+      parsedMaxPrice,
+      urlInStock,
+      urlColor,
+      urlStyle,
+      parsedMinRating,
+      saleOnly,
+      urlSearch,
+    ]
   );
 
-  const { products, total, loading, hasMore, loadMore, loadingMore } = useShopProducts({
+  const {
+    products,
+    total,
+    availableColors,
+    availableStyles,
+    loading,
+    hasMore,
+    loadMore,
+    loadingMore,
+  } = useShopProducts({
     filters,
     sort,
   });
@@ -75,8 +113,7 @@ export default function Shop() {
   const visibleProducts = products;
   const resultCount = total;
 
-  // --- URL writers (keep meaningful params shareable) --------------------
-  // Merge a set of param patches; undefined/empty values are removed.
+  // --- URL writers (keep all filters shareable across refresh) ---------
   const writeParams = useCallback(
     (patch) => {
       setSearchParams(
@@ -86,7 +123,7 @@ export default function Shop() {
             if (value === undefined || value === null || value === '') {
               next.delete(key);
             } else {
-              next.set(key, value);
+              next.set(key, String(value));
             }
           });
           return next;
@@ -97,34 +134,44 @@ export default function Shop() {
     [setSearchParams]
   );
 
-  // Centralised change handler used by every filter control. It routes
-  // category/subcategory/search into the URL and everything else into state.
   const handleFilterChange = useCallback(
     (changePatch) => {
       const paramPatch = {};
-      const statePatch = {};
 
       if ('category' in changePatch) {
         paramPatch.category = changePatch.category || undefined;
-        // A category change always clears the (single) subcategory param.
         paramPatch.subcategory = undefined;
       }
       if ('subcategories' in changePatch) {
-        // The URL carries a single subcategory; keep the most recent one.
         const list = changePatch.subcategories;
         paramPatch.subcategory = list && list.length ? list[list.length - 1] : undefined;
       }
       if ('search' in changePatch) {
         paramPatch.search = changePatch.search || undefined;
       }
-      ['sizes', 'minPrice', 'maxPrice', 'inStockOnly'].forEach((key) => {
-        if (key in changePatch) statePatch[key] = changePatch[key];
-      });
+      if ('sizes' in changePatch) {
+        paramPatch.sizes = changePatch.sizes?.length ? changePatch.sizes.join(',') : undefined;
+      }
+      if ('minPrice' in changePatch) {
+        paramPatch.minPrice = changePatch.minPrice != null ? changePatch.minPrice : undefined;
+      }
+      if ('maxPrice' in changePatch) {
+        paramPatch.maxPrice = changePatch.maxPrice != null ? changePatch.maxPrice : undefined;
+      }
+      if ('inStockOnly' in changePatch) {
+        paramPatch.inStock = changePatch.inStockOnly ? 'true' : undefined;
+      }
+      if ('color' in changePatch) {
+        paramPatch.color = changePatch.color || undefined;
+      }
+      if ('style' in changePatch) {
+        paramPatch.style = changePatch.style || undefined;
+      }
+      if ('minRating' in changePatch) {
+        paramPatch.minRating = changePatch.minRating != null ? changePatch.minRating : undefined;
+      }
 
       if (Object.keys(paramPatch).length) writeParams(paramPatch);
-      if (Object.keys(statePatch).length) {
-        setLocalFilters((prev) => ({ ...prev, ...statePatch }));
-      }
     },
     [writeParams]
   );
@@ -136,18 +183,19 @@ export default function Shop() {
 
   const clearAll = useCallback(() => {
     setFilterResetCount((c) => c + 1);
-    setLocalFilters({
-      sizes: [],
-      minPrice: undefined,
-      maxPrice: undefined,
-      inStockOnly: false,
-    });
     writeParams({
       category: undefined,
       subcategory: undefined,
       filter: undefined,
       sort: undefined,
       search: undefined,
+      sizes: undefined,
+      minPrice: undefined,
+      maxPrice: undefined,
+      inStock: undefined,
+      color: undefined,
+      style: undefined,
+      minRating: undefined,
     });
   }, [writeParams]);
 
@@ -225,6 +273,8 @@ export default function Shop() {
               onChange={handleFilterChange}
               onClearAll={clearAll}
               resetSignal={filterResetCount}
+              availableColors={availableColors}
+              availableStyles={availableStyles}
             />
           </div>
         </aside>
@@ -272,6 +322,8 @@ export default function Shop() {
         onChange={handleFilterChange}
         onClearAll={clearAll}
         resetSignal={filterResetCount}
+        availableColors={availableColors}
+        availableStyles={availableStyles}
         resultCount={resultCount}
       />
     </Container>

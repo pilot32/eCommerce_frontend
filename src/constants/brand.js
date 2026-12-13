@@ -64,10 +64,11 @@ export const FOOTER_LINKS = {
     { label: 'Earrings', to: '/shop?category=jewellery&subcategory=earrings' },
     { label: 'Rings', to: '/shop?category=jewellery&subcategory=rings' },
     { label: 'Festive Edit', to: '/shop?filter=sale' },
+    { label: 'Offers & Coupons', to: '/offers' },
   ],
   'Customer Care': [
     { label: 'Contact Us', to: '/contact' },
-    { label: 'Track Order', to: '/profile?tab=orders' },
+    { label: 'Track Order', to: '/track-order' },
     { label: 'Shipping Policy', to: '/shipping-policy' },
     { label: 'Returns & Exchange', to: '/return-policy' },
     { label: 'FAQs', to: '/faq' },

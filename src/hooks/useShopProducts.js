@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useCatalog } from './useCatalog';
+import { loadCatalogResult } from '../services/catalog';
 import { filterProducts, sortProducts } from '../utils/product';
 import { PRODUCTS_PER_PAGE } from '../constants/shop';
 
@@ -13,71 +13,155 @@ const sortToBackendParams = (sort) => {
       return { sortBy: 'price', sortOrder: 'desc' };
     case 'rating':
       return { sortBy: 'averageRating', sortOrder: 'desc' };
+    case 'discount':
+      return { sortBy: 'discount', sortOrder: 'desc' };
     default:
       return { sortBy: 'createdAt', sortOrder: 'desc' };
   }
 };
 
-const buildBackendParams = (filters, sort, limit) => ({
+const buildBackendParams = (filters, sort, limit, page = 1) => ({
+  page,
   limit,
   category: filters.category || undefined,
   subcategory: filters.subcategories?.length === 1 ? filters.subcategories[0] : undefined,
   search: filters.search || undefined,
   minPrice: filters.minPrice,
   maxPrice: filters.maxPrice,
+  color: filters.color || undefined,
+  style: filters.style || undefined,
+  minRating: filters.minRating != null ? Number(filters.minRating) : undefined,
   inStock: filters.inStockOnly || undefined,
   ...sortToBackendParams(sort),
 });
 
 /**
- * Catalogue + client-side filtering, sorting and infinite-scroll pagination.
- * The Shop page drives this with its filter/sort state.
- *
- * @param {object} options
- * @param {object} options.filters - see filterProducts()
- * @param {string} options.sort    - a SORT_OPTIONS value
- * @param {number} [options.pageSize]
+ * Catalogue + filtering, sorting and pagination (including fetching additional
+ * backend pages when the catalog exceeds 100 items).
  */
 export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCTS_PER_PAGE }) {
   const singleSubcategory = filters.subcategories?.length === 1 ? filters.subcategories[0] : undefined;
-  const backendParams = useMemo(
-    () => buildBackendParams(filters, sort, 100),
-    [filters.category, singleSubcategory, filters.search, filters.minPrice, filters.maxPrice, filters.inStockOnly, sort]
+  const baseParams = useMemo(
+    () => buildBackendParams(filters, sort, 100, 1),
+    [
+      filters.category,
+      singleSubcategory,
+      filters.search,
+      filters.minPrice,
+      filters.maxPrice,
+      filters.color,
+      filters.style,
+      filters.minRating,
+      filters.inStockOnly,
+      sort,
+    ]
   );
-  const { products: all, loading, error } = useCatalog({ params: backendParams });
+  const paramsKey = JSON.stringify(baseParams);
+
+  const [all, setAll] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [loadedPage, setLoadedPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setVisibleCount(pageSize);
+
+    loadCatalogResult({ params: baseParams })
+      .then((result) => {
+        if (!active) return;
+        setAll(result.products || []);
+        setPagination(result.pagination || null);
+        setLoadedPage(1);
+        setError(null);
+      })
+      .catch((err) => {
+        if (active) setError(err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [paramsKey, pageSize]);
 
   const filtered = useMemo(() => {
     const result = filterProducts(all, filters);
     return sortProducts(result, sort);
   }, [all, filters, sort]);
 
-  // Reset pagination whenever the result set changes (new filters/sort).
   useEffect(() => {
     setVisibleCount(pageSize);
-  }, [filtered, pageSize]);
+  }, [filters, sort, pageSize]);
 
   const products = useMemo(
     () => filtered.slice(0, visibleCount),
     [filtered, visibleCount]
   );
 
-  const hasMore = visibleCount < filtered.length;
+  const availableColors = useMemo(() => {
+    const set = new Set();
+    all.forEach((product) => {
+      (product.colors || []).forEach((color) => {
+        if (color?.name) set.add(color.name);
+      });
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [all]);
 
-  const loadMore = useCallback(() => {
+  const availableStyles = useMemo(() => {
+    const set = new Set();
+    all.forEach((product) => {
+      if (product?.style) set.add(product.style);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [all]);
+
+  const hasMoreServerPages = Boolean(
+    pagination?.totalPages && loadedPage < pagination.totalPages
+  );
+  const hasMore = visibleCount < filtered.length || hasMoreServerPages;
+
+  const loadMore = useCallback(async () => {
     if (!hasMore || loadingMore) return;
     setLoadingMore(true);
-    // Brief delay so the skeleton loader is visible — feels like a real fetch.
-    setTimeout(() => {
+
+    try {
+      if (visibleCount >= filtered.length && hasMoreServerPages) {
+        const nextPage = loadedPage + 1;
+        const result = await loadCatalogResult({
+          params: { ...baseParams, page: nextPage },
+        });
+        setAll((prev) => {
+          const seen = new Set(prev.map((item) => item._id));
+          const extra = (result.products || []).filter((item) => !seen.has(item._id));
+          return [...prev, ...extra];
+        });
+        setPagination(result.pagination || pagination);
+        setLoadedPage(nextPage);
+      }
       setVisibleCount((count) => count + pageSize);
+    } finally {
       setLoadingMore(false);
-    }, 450);
-  }, [hasMore, loadingMore, pageSize]);
+    }
+  }, [hasMore, loadingMore, visibleCount, filtered.length, hasMoreServerPages, loadedPage, baseParams, pagination, pageSize]);
+
+  const totalCount =
+    pagination?.total && !filters.sizes?.length && !filters.saleOnly
+      ? Math.max(pagination.total, filtered.length)
+      : filtered.length;
 
   return {
     products,
-    total: filtered.length,
+    total: totalCount,
+    availableColors,
+    availableStyles,
     loading,
     error,
     hasMore,
