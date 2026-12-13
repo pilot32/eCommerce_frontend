@@ -29,14 +29,17 @@ const formatStatus = (status) =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
 
-const normalizeOrderItem = (item) => ({
-  _id: item._id || item.productId?._id || item.productId || item.name,
-  name: item.name || item.productName || item.productId?.name || 'Product',
-  image: item.image || item.productImage || item.productId?.images?.[0] || '',
-  variant: item.variant || '',
-  qty: item.qty || item.quantity || 1,
-  price: item.price || item.unitPrice || item.discountedPrice || 0,
-});
+const normalizeOrderItem = (item) => {
+  const variantParts = [item.selectedSize, item.selectedColor].filter(Boolean);
+  return {
+    _id: `${item._id || item.productId?._id || item.productId || item.name}-${item.selectedSize || ''}-${item.selectedColor || ''}`,
+    name: item.name || item.productName || item.productId?.name || 'Product',
+    image: item.image || item.productImage || item.productId?.images?.[0] || '',
+    variant: item.variant || variantParts.join(' · '),
+    qty: item.qty || item.quantity || 1,
+    price: item.price || item.unitPrice || item.discountedPrice || 0,
+  };
+};
 
 const normalizeOrder = (order) => ({
   id: order.orderNumber || order.id || order._id,
@@ -44,7 +47,7 @@ const normalizeOrder = (order) => ({
   date: order.createdAt || order.date,
   total: order.grandTotal || order.total || 0,
   items: (order.orderItems || order.items || []).map(normalizeOrderItem),
-  paymentMethod: order.paymentMethod,
+  paymentMethod: order.paymentMethod || order.payment?.method,
 });
 
 /** A single expandable order card. */

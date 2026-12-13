@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, Navigate } from 'react-router-dom';
-import { User, Mail, Lock, ArrowLeft } from 'lucide-react';
+import { User, Mail, KeyRound, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Logo from '../components/ui/Logo';
@@ -8,55 +8,92 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import SmartImage from '../components/ui/SmartImage';
 
+const RESEND_COOLDOWN_SECONDS = 60;
+
 /**
  * Standalone, brand-styled sign-up page (rendered outside StoreLayout).
- * Mirrors the Login split layout; validates the password confirmation
- * client-side before calling the shared register flow.
+ * Uses a two-step Email OTP flow backed by /api/auth/request-otp and /api/auth/verify-otp.
  */
 export default function Register() {
-  const { token, user, register, isAdmin } = useAuth();
+  const { token, user, requestOtp, verifyOtp, isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
+  const [step, setStep] = useState('details'); // 'details' | 'otp'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [code, setCode] = useState('');
+  const [cooldown, setCooldown] = useState(0);
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Already signed in → nothing to register.
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const timer = setTimeout(() => setCooldown((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  // Already signed in -> nothing to register.
   if (token && user) {
     return <Navigate to={isAdmin ? '/admin' : '/'} replace />;
   }
 
-  const validate = () => {
+  const validateDetails = () => {
     const errs = {};
-    if (password.length < 6) {
-      errs.password = 'Password must be at least 6 characters.';
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 80) {
+      errs.name = 'Full name must be between 2 and 80 characters.';
     }
-    if (confirm !== password) {
-      errs.confirm = 'Passwords do not match.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errs.email = 'Please enter a valid email address.';
     }
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleRequestOtp = async (e) => {
+    e?.preventDefault();
     setError('');
 
-    if (!validate()) return;
+    if (!validateDetails()) return;
 
     setLoading(true);
     try {
-      await register(name, email, password);
-      addToast('Account created! Please log in.', 'success');
-      navigate('/login');
+      const data = await requestOtp(email.trim(), name.trim());
+      setStep('otp');
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      addToast(data?.message || 'Verification code sent to your email.', 'success');
     } catch (err) {
       const msg =
         err?.response?.data?.message || 'Registration failed. Please try again.';
+      setError(msg);
+      addToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    const sanitizedCode = code.trim();
+    if (!/^\d{6}$/.test(sanitizedCode)) {
+      setError('Please enter the 6-digit verification code.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const data = await verifyOtp(email.trim(), sanitizedCode);
+      addToast('Account verified! Welcome to Wornora.', 'success');
+      const role = data?.user?.role || JSON.parse(localStorage.getItem('user') || '{}').role;
+      navigate(role === 'ADMIN' ? '/admin' : '/');
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message || 'Verification failed. Please check your code.';
       setError(msg);
       addToast(msg, 'error');
     } finally {
@@ -113,7 +150,9 @@ export default function Register() {
               Create your account
             </h1>
             <p className="mt-2 text-sm text-ink-mute">
-              It only takes a moment to begin.
+              {step === 'details'
+                ? 'Enter your name and email to receive a 6-digit verification code.'
+                : `Enter the 6-digit code sent to ${email}.`}
             </p>
 
             {error && (
@@ -125,77 +164,95 @@ export default function Register() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
-              <Input
-                label="Full name"
-                id="name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                leftIcon={<User size={18} aria-hidden="true" />}
-              />
+            {step === 'details' ? (
+              <form onSubmit={handleRequestOtp} className="mt-6 space-y-5" noValidate>
+                <Input
+                  label="Full name"
+                  id="name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (fieldErrors.name) {
+                      setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                    }
+                  }}
+                  placeholder="Your name"
+                  error={fieldErrors.name}
+                  leftIcon={<User size={18} aria-hidden="true" />}
+                />
 
-              <Input
-                label="Email address"
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                leftIcon={<Mail size={18} aria-hidden="true" />}
-              />
+                <Input
+                  label="Email address"
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) {
+                      setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                    }
+                  }}
+                  placeholder="you@example.com"
+                  error={fieldErrors.email}
+                  leftIcon={<Mail size={18} aria-hidden="true" />}
+                />
 
-              <Input
-                label="Password"
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password) {
-                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                  }
-                }}
-                placeholder="At least 6 characters"
-                hint={!fieldErrors.password ? 'Use 6 or more characters.' : undefined}
-                error={fieldErrors.password}
-                leftIcon={<Lock size={18} aria-hidden="true" />}
-              />
+                <Button type="submit" fullWidth size="lg" loading={loading}>
+                  {loading ? 'Sending code…' : 'Send verification code'}
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5" noValidate>
+                <Input
+                  label="Verification code"
+                  id="otp-code"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit code"
+                  hint="The code expires in 10 minutes."
+                  leftIcon={<KeyRound size={18} aria-hidden="true" />}
+                />
 
-              <Input
-                label="Confirm password"
-                id="confirm"
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={confirm}
-                onChange={(e) => {
-                  setConfirm(e.target.value);
-                  if (fieldErrors.confirm) {
-                    setFieldErrors((prev) => ({ ...prev, confirm: undefined }));
-                  }
-                }}
-                placeholder="Re-enter your password"
-                error={fieldErrors.confirm}
-                leftIcon={<Lock size={18} aria-hidden="true" />}
-              />
+                <Button type="submit" fullWidth size="lg" loading={loading}>
+                  {loading ? 'Verifying…' : 'Verify & Create account'}
+                </Button>
 
-              <Button type="submit" fullWidth size="lg" loading={loading}>
-                {loading ? 'Creating account…' : 'Create account'}
-              </Button>
-            </form>
+                <div className="flex items-center justify-between text-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('details');
+                      setCode('');
+                      setError('');
+                    }}
+                    className="font-accent text-ink-soft transition-colors hover:text-gold-dark"
+                  >
+                    Edit details
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || loading}
+                    onClick={handleRequestOtp}
+                    className="font-accent text-gold-dark transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+                  </button>
+                </div>
+              </form>
+            )}
 
             <p className="mt-8 text-center text-sm text-ink-mute">
               Already have an account?{' '}

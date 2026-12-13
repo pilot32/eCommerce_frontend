@@ -59,7 +59,7 @@ export default function Coupons() {
     const payload = {
       ...form,
       discountValue: Number(form.discountValue),
-      minimumCartValue: form.minimumCartValue ? Number(form.minimumCartValue) : 0,
+      minimumCartValue: form.minimumCartValue !== '' && form.minimumCartValue !== null && form.minimumCartValue !== undefined ? Number(form.minimumCartValue) : 0,
       maximumDiscountAmount: form.maximumDiscountAmount ? Number(form.maximumDiscountAmount) : null,
       usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
       perUserLimit: form.perUserLimit ? Number(form.perUserLimit) : 1,
@@ -91,13 +91,13 @@ export default function Coupons() {
       code: coupon.code || '',
       description: coupon.description || '',
       discountType: coupon.discountType || 'percentage',
-      discountValue: coupon.discountValue || '',
-      minimumCartValue: coupon.minimumCartValue || 0,
-      maximumDiscountAmount: coupon.maximumDiscountAmount || '',
+      discountValue: coupon.discountValue ?? '',
+      minimumCartValue: coupon.minimumCartValue ?? 0,
+      maximumDiscountAmount: coupon.maximumDiscountAmount ?? '',
       startDate: coupon.startDate ? new Date(coupon.startDate).toISOString().slice(0, 16) : '',
       expiryDate: coupon.expiryDate ? new Date(coupon.expiryDate).toISOString().slice(0, 16) : '',
-      usageLimit: coupon.usageLimit || '',
-      perUserLimit: coupon.perUserLimit || 1,
+      usageLimit: coupon.usageLimit ?? '',
+      perUserLimit: coupon.perUserLimit ?? 1,
       isActive: coupon.isActive ?? true,
     });
     setEditingId(coupon._id);
@@ -173,7 +173,7 @@ export default function Coupons() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Discount Value *</label>
-                <input type="number" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })} required min="0" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })} required min="1" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Max Discount Amount</label>
