@@ -21,6 +21,7 @@ const Wishlist = lazy(() => import('./pages/Wishlist'));
 const Profile = lazy(() => import('./pages/Profile'));
 const About = lazy(() => import('./pages/About'));
 const Contact = lazy(() => import('./pages/Contact'));
+const PolicyPage = lazy(() => import('./pages/PolicyPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const Login = lazy(() => import('./pages/Login'));
@@ -59,9 +60,21 @@ function App() {
                     <Route path="product/:id" element={<ProductDetails />} />
                     <Route path="cart" element={<Cart />} />
                     <Route path="wishlist" element={<Wishlist />} />
-                    <Route path="profile" element={<Profile />} />
+                    <Route
+                      path="profile"
+                      element={
+                        <ProtectedRoute>
+                          <Profile />
+                        </ProtectedRoute>
+                      }
+                    />
                     <Route path="about" element={<About />} />
                     <Route path="contact" element={<Contact />} />
+                    <Route path="shipping-policy" element={<PolicyPage type="shipping" />} />
+                    <Route path="return-policy" element={<PolicyPage type="returns" />} />
+                    <Route path="privacy-policy" element={<PolicyPage type="privacy" />} />
+                    <Route path="terms" element={<PolicyPage type="terms" />} />
+                    <Route path="faq" element={<PolicyPage type="faq" />} />
                     <Route path="*" element={<NotFound />} />
                   </Route>
 

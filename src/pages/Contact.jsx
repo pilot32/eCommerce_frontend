@@ -73,6 +73,23 @@ export default function Contact() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const trimmedName = form.name.trim();
+    const trimmedEmail = form.email.trim();
+    const trimmedMessage = form.message.trim();
+
+    if (trimmedName.length < 2) {
+      addToast('Please enter your full name.', 'error');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      addToast('Please enter a valid email address.', 'error');
+      return;
+    }
+    if (trimmedMessage.length < 10) {
+      addToast('Please enter a message (at least 10 characters).', 'error');
+      return;
+    }
+
     addToast('Thanks! We will get back to you soon.', 'success');
     setForm(EMPTY_FORM);
   };
