@@ -2,7 +2,6 @@ import api from './api';
 
 /**
  * Order endpoints. Mirrors the existing *Api.js service style.
- * The profile hook falls back to sample orders when these are unavailable.
  */
 export const orderApi = {
   getMine: () => api.get('/orders/me'),
@@ -12,4 +11,5 @@ export const orderApi = {
     headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
   }),
   updateStatus: (id, data) => api.patch(`/orders/${id}/status`, data),
+  cancel: (id, data) => api.patch(`/orders/${id}/cancel`, data || {}),
 };

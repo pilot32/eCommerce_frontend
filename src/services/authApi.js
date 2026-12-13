@@ -4,4 +4,5 @@ export const authApi = {
   requestOtp: (data) => api.post('/auth/request-otp', data),
   verifyOtp: (data) => api.post('/auth/verify-otp', data),
   getProfile: () => api.get('/auth/profile'),
+  updateProfile: (data) => api.patch('/auth/profile', data),
 };

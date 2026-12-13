@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, Search, Heart, ShoppingBag, User } from 'lucide-react';
+import { Menu, Search, Heart, ShoppingBag, User, ShieldCheck } from 'lucide-react';
 import Container from '../ui/Container';
 import Logo from '../ui/Logo';
 import IconButton from '../ui/IconButton';
@@ -39,7 +39,7 @@ export default function StoreHeader() {
   const [scrolled, setScrolled] = useState(false);
   const { cartCount } = useCart();
   const { wishlistCount } = useWishlist();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -102,6 +102,11 @@ export default function StoreHeader() {
             <ActionLink to={user ? '/profile' : '/login'} label={user ? 'My account' : 'Login'}>
               <User size={20} />
             </ActionLink>
+            {isAdmin && (
+              <ActionLink to="/admin" label="Admin Panel">
+                <ShieldCheck size={20} />
+              </ActionLink>
+            )}
           </div>
         </Container>
 

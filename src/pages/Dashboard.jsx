@@ -54,9 +54,20 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
           <p className="text-sm text-gray-500 mt-1">Live store performance and operational alerts.</p>
         </div>
-        <button type="button" onClick={() => navigate('/admin/orders')} className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700">
-          View Orders
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => navigate('/admin/orders')} className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700">
+            View Orders
+          </button>
+          <button type="button" onClick={() => navigate('/admin/inventory')} className="px-4 py-2 bg-gray-100 text-gray-800 rounded-md text-sm font-medium hover:bg-gray-200">
+            Inventory
+          </button>
+          <button type="button" onClick={() => navigate('/admin/customers')} className="px-4 py-2 bg-gray-100 text-gray-800 rounded-md text-sm font-medium hover:bg-gray-200">
+            Customers
+          </button>
+          <button type="button" onClick={() => navigate('/admin/reviews')} className="px-4 py-2 bg-gray-100 text-gray-800 rounded-md text-sm font-medium hover:bg-gray-200">
+            Reviews
+          </button>
+        </div>
       </div>
 
       {error && <p className="mb-5 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
@@ -105,7 +116,7 @@ export default function Dashboard() {
           {dashboard.lowStockProducts?.length ? (
             <div className="divide-y divide-gray-100">
               {dashboard.lowStockProducts.map((product) => (
-                <button key={product._id} type="button" onClick={() => navigate('/admin/products')} className="w-full px-5 py-3 text-left hover:bg-gray-50 flex items-center justify-between gap-3">
+                <button key={product._id} type="button" onClick={() => navigate('/admin/inventory')} className="w-full px-5 py-3 text-left hover:bg-gray-50 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {product.images?.[0] && <img src={product.images[0]} alt="" className="h-9 w-9 rounded object-cover" />}
                     <p className="text-sm font-medium text-gray-900 truncate">{product.name}</p>

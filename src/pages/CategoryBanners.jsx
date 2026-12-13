@@ -4,19 +4,20 @@ import { uploadImages } from '../services/productApi';
 import { useToast } from '../context/ToastContext';
 import ContentImageInput from '../components/admin/ContentImageInput';
 import FieldHelp from '../components/admin/FieldHelp';
-import { CATEGORIES } from '../constants/shop';
+import { useCategories } from '../hooks/useCategories';
 import { CATEGORY_TILES } from '../constants/sampleData';
 
 const EMPTY = { name: '', slug: '', to: '/shop', image: '', order: 0, isActive: true };
 const inputClass = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm';
-const destinations = CATEGORIES.flatMap(category => [
-  { name: category.name, to: `/shop?category=${category.slug}` },
-  ...category.subcategories.map(sub => ({ name: sub.name, to: `/shop?category=${category.slug}&subcategory=${sub.slug}` })),
-]);
 const slugify = value => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export default function CategoryBanners() {
   const { addToast } = useToast();
+  const { categories } = useCategories();
+  const destinations = categories.flatMap(category => [
+    { name: category.name, to: `/shop?category=${category.slug}` },
+    ...(category.subcategories || []).map(sub => ({ name: sub.name, to: `/shop?category=${category.slug}&subcategory=${sub.slug}` })),
+  ]);
   const [tiles, setTiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

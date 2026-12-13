@@ -7,6 +7,7 @@ import Rating from '../ui/Rating';
 import PriceTag from '../ui/PriceTag';
 import QuantityStepper from '../ui/QuantityStepper';
 import Badge from '../ui/Badge';
+import SizeGuideModal from './SizeGuideModal';
 import { isInStock } from '../../utils/product';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -24,7 +25,7 @@ const REASSURANCE = [
  * wishlist actions, and a reassurance block. Receives the product and owns
  * only the local buying-intent state (selected colour/size/quantity).
  */
-export default function ProductInfo({ product, className }) {
+export default function ProductInfo({ product, onViewReviews, className }) {
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
@@ -40,6 +41,7 @@ export default function ProductInfo({ product, className }) {
   // Jewellery is one-size, so pre-select it; clothing must be chosen explicitly.
   const [selectedSize, setSelectedSize] = useState(isJewellery ? sizes[0] || '' : '');
   const [quantity, setQuantity] = useState(1);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   const wished = isWishlisted(product._id);
 
@@ -93,7 +95,20 @@ export default function ProductInfo({ product, className }) {
 
       {/* Rating */}
       <div className="mt-3">
-        <Rating value={product.rating} count={product.reviewCount} size={16} />
+        {onViewReviews ? (
+          <button
+            type="button"
+            onClick={onViewReviews}
+            className="inline-flex items-center gap-2 rounded-btn text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+          >
+            <Rating value={product.rating} count={product.reviewCount} size={16} />
+            <span className="font-accent text-xs font-medium text-gold-dark underline-offset-2 hover:underline">
+              {product.reviewCount > 0 ? 'Read reviews' : 'Reviews'}
+            </span>
+          </button>
+        ) : (
+          <Rating value={product.rating} count={product.reviewCount} size={16} />
+        )}
       </div>
 
       {/* Price */}
@@ -171,7 +186,7 @@ export default function ProductInfo({ product, className }) {
             {!isJewellery && (
               <button
                 type="button"
-                onClick={() => addToast('Size guide coming soon', 'info')}
+                onClick={() => setSizeGuideOpen(true)}
                 className="font-accent text-xs font-medium text-gold-dark underline-offset-2 transition-colors hover:text-ink hover:underline"
               >
                 Size guide
@@ -263,6 +278,13 @@ export default function ProductInfo({ product, className }) {
           </li>
         ))}
       </ul>
+
+      <SizeGuideModal
+        open={sizeGuideOpen}
+        onClose={() => setSizeGuideOpen(false)}
+        productName={product.name}
+        style={product.style}
+      />
     </div>
   );
 }

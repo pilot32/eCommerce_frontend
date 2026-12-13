@@ -17,6 +17,7 @@ export default function OrderSummary({
   paymentMethod = 'COD',
   onPaymentMethodChange,
   onApplyCoupon,
+  onRemoveCoupon,
   onCheckout,
   checkoutLabel = 'Proceed to Checkout',
   checkoutDisabled = false,
@@ -102,7 +103,7 @@ export default function OrderSummary({
 
       {/* Coupon */}
       <div className="mt-5">
-        <CouponInput onApply={onApplyCoupon} applied={coupon} />
+        <CouponInput onApply={onApplyCoupon} onRemove={onRemoveCoupon} applied={coupon} />
       </div>
 
       {/* Checkout */}

@@ -2,6 +2,7 @@
 import api from './api';
 
 export const couponApi = {
+  getAvailable: () => api.get('/customer/coupons'),
   getAll: (params) => api.get('/coupon', { params }),
   getById: (id) => api.get(`/coupon/${id}`),
   create: (data) => api.post('/coupon', data),

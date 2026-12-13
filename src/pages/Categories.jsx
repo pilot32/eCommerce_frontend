@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { categoryApi } from '../services/categoryApi';
+import { clearCategoriesCache } from '../services/catalog';
 import { useToast } from '../context/ToastContext';
 
 export default function Categories() {
@@ -56,6 +57,7 @@ const handleSubmit = async (e) => {
         addToast('Category created successfully!', 'success');
       }
       resetForm();
+      clearCategoriesCache();
       fetchCategories();
     } catch (err) {
       const msg = err.response?.data?.message || 'Operation failed';
@@ -81,6 +83,7 @@ const handleSubmit = async (e) => {
     if (!window.confirm('Are you sure you want to delete this category?')) return;
     try {
       await categoryApi.delete(id);
+      clearCategoriesCache();
       addToast('Category deleted successfully!', 'success');
       fetchCategories();
     } catch (err) {
@@ -93,6 +96,7 @@ const handleSubmit = async (e) => {
   const handleToggleStatus = async (cat) => {
     try {
       await categoryApi.updateStatus(cat._id, { isActive: !cat.isActive });
+      clearCategoriesCache();
       addToast(`Category marked as ${cat.isActive ? 'inactive' : 'active'}`, 'success');
       fetchCategories();
     } catch (err) {

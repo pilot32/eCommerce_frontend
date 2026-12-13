@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { subcategoryApi } from '../services/subcategoryApi';
 import { categoryApi } from '../services/categoryApi';
+import { clearCategoriesCache } from '../services/catalog';
 import { useToast } from '../context/ToastContext';
 
 const getId = (value) => (value && typeof value === 'object' ? value._id : value);
@@ -76,6 +77,7 @@ export default function Subcategories() {
         addToast('Subcategory created successfully!', 'success');
       }
       resetForm();
+      clearCategoriesCache();
       fetchSubcategories();
     } catch (err) {
       const msg = err.response?.data?.message || 'Operation failed';
@@ -101,6 +103,7 @@ export default function Subcategories() {
     if (!window.confirm('Are you sure you want to delete this subcategory?')) return;
     try {
       await subcategoryApi.delete(id);
+      clearCategoriesCache();
       addToast('Subcategory deleted successfully!', 'success');
       fetchSubcategories();
     } catch (err) {
@@ -113,6 +116,7 @@ export default function Subcategories() {
   const handleToggleStatus = async (sub) => {
     try {
       await subcategoryApi.updateStatus(sub._id, { isActive: !sub.isActive });
+      clearCategoriesCache();
       addToast(`Subcategory marked as ${sub.isActive ? 'inactive' : 'active'}`, 'success');
       fetchSubcategories();
     } catch (err) {

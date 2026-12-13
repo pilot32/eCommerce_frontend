@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { User, Package, Heart, MapPin, LogOut, ArrowRight } from 'lucide-react';
+import { User, Package, Heart, MapPin, LogOut, ArrowRight, ShieldCheck } from 'lucide-react';
 import Container from '../components/ui/Container';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -30,7 +30,7 @@ const TABS = [
  * always reviewable even when no one is signed in.
  */
 export default function Profile() {
-  const { user, token, logout } = useAuth();
+  const { user, token, logout, isAdmin } = useAuth();
   const { items, wishlistCount } = useWishlist();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -52,29 +52,25 @@ export default function Profile() {
     }
   }, [searchParams]);
 
+  const fetchOrders = useCallback(async () => {
+    if (!token) return;
+    setOrdersLoading(true);
+    try {
+      const response = await orderApi.getMine();
+      const list = response.data.orders || response.data || [];
+      setOrders(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setOrders([]);
+      addToast(err.response?.data?.message || 'Could not load orders', 'error');
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, [token, addToast]);
+
   useEffect(() => {
     if (!token || activeTab !== 'orders') return;
-
-    let active = true;
-    const loadOrders = async () => {
-      setOrdersLoading(true);
-      try {
-        const response = await orderApi.getMine();
-        const list = response.data.orders || response.data || [];
-        if (active) setOrders(Array.isArray(list) ? list : []);
-      } catch (err) {
-        if (active) {
-          setOrders([]);
-          addToast(err.response?.data?.message || 'Could not load orders', 'error');
-        }
-      } finally {
-        if (active) setOrdersLoading(false);
-      }
-    };
-
-    loadOrders();
-    return () => { active = false; };
-  }, [token, activeTab]);
+    fetchOrders();
+  }, [token, activeTab, fetchOrders]);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId);
@@ -125,6 +121,19 @@ export default function Profile() {
                 </li>
               );
             })}
+            {isAdmin && (
+              <li className="shrink-0">
+                <Button
+                  to="/admin"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ShieldCheck size={16} />}
+                  className="h-11 w-full justify-start"
+                >
+                  Admin Panel
+                </Button>
+              </li>
+            )}
             <li className="shrink-0 lg:mt-2 lg:border-t lg:border-sand/70 lg:pt-2">
               <button
                 type="button"
@@ -143,7 +152,12 @@ export default function Profile() {
           {activeTab === 'profile' && <ProfileInfo user={displayUser} />}
 
           {activeTab === 'orders' && (
-            <OrderHistory orders={orders} loading={ordersLoading} signedIn={Boolean(token)} />
+            <OrderHistory
+              orders={orders}
+              loading={ordersLoading}
+              signedIn={Boolean(token)}
+              onOrderUpdated={fetchOrders}
+            />
           )}
 
           {activeTab === 'wishlist' && (

@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Container from '../components/ui/Container';
 import Section from '../components/ui/Section';
@@ -47,7 +48,14 @@ function ProductDetailsSkeleton() {
  */
 export default function ProductDetails() {
   const { id } = useParams();
-  const { product, related, loading, error } = useProduct(id);
+  const { product, related, loading, error, refreshProduct } = useProduct(id);
+  const [activeTab, setActiveTab] = useState('description');
+  const tabsRef = useRef(null);
+
+  const handleViewReviews = () => {
+    setActiveTab('reviews');
+    tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   if (loading) {
     return (
@@ -88,11 +96,16 @@ export default function ProductDetails() {
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
           <ProductGallery product={product} />
-          <ProductInfo product={product} />
+          <ProductInfo product={product} onViewReviews={handleViewReviews} />
         </div>
 
-        <div className="mt-12 sm:mt-16">
-          <ProductTabs product={product} />
+        <div ref={tabsRef} className="mt-12 sm:mt-16 scroll-mt-24">
+          <ProductTabs
+            product={product}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            onReviewsChanged={refreshProduct}
+          />
         </div>
       </Container>
 

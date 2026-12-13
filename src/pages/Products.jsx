@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { productApi} from '../services/productApi';
 import { categoryApi } from '../services/categoryApi';
 import { subcategoryApi } from '../services/subcategoryApi';
+import { clearCatalogCache } from '../services/catalog';
 import { useToast } from '../context/ToastContext';
 import { uploadImages } from '../services/productApi';
 
@@ -254,6 +255,7 @@ const uploadFiles = async (files) => {
         await productApi.create(payload);
         addToast('Product created successfully!', 'success');
       }
+      clearCatalogCache();
       resetForm();
       fetchProducts();
     } catch (err) {
@@ -301,6 +303,7 @@ const uploadFiles = async (files) => {
     if (!window.confirm('Are you sure you want to delete this product?')) return;
     try {
       await productApi.delete(id);
+      clearCatalogCache();
       addToast('Product deleted successfully!', 'success');
       fetchProducts();
     } catch (err) {
@@ -313,11 +316,24 @@ const uploadFiles = async (files) => {
   const handleToggleStatus = async (product) => {
     try {
       await productApi.updateStatus(product._id, { isActive: !product.isActive });
+      clearCatalogCache();
       addToast(`Product marked as ${product.isActive ? 'inactive' : 'active'}`, 'success');
       fetchProducts();
     } catch (err) {
       const msg = err.response?.data?.message || 'Status update failed';
       setError(msg);
+      addToast(msg, 'error');
+    }
+  };
+
+  const handleToggleFeatured = async (product) => {
+    try {
+      await productApi.updateFeatured(product._id, { featured: !product.featured });
+      clearCatalogCache();
+      addToast(`Product ${product.featured ? 'removed from featured' : 'marked as featured'}`, 'success');
+      fetchProducts();
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Featured update failed';
       addToast(msg, 'error');
     }
   };
@@ -595,7 +611,20 @@ return (
                       </button>
                     </td>
                     <td className="px-6 py-4">
-                      {product.featured ? <span className="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-medium">Featured</span> : <span className="text-gray-400 text-xs">No</span>}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleFeatured(product);
+                        }}
+                        className={`px-2.5 py-1 rounded text-xs font-medium ${
+                          product.featured
+                            ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200'
+                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                        }`}
+                      >
+                        {product.featured ? 'Featured' : 'Standard'}
+                      </button>
                     </td>
                     <td className="px-6 py-4 text-right space-x-2">
                       <button

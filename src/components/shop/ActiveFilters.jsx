@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { formatCurrency } from '../../utils/format';
-import { CATEGORIES, SUBCATEGORY_LOOKUP, PRICE_RANGE } from '../../constants/shop';
+import { PRICE_RANGE } from '../../constants/shop';
+import { useCategories } from '../../hooks/useCategories';
 
 /** A single removable filter pill. */
 function Chip({ label, onRemove }) {
@@ -30,10 +31,11 @@ function Chip({ label, onRemove }) {
  * @param {() => void} props.onClearAll
  */
 export default function ActiveFilters({ filters, onChange, onClearAll, className }) {
+  const { categories, subcategoryLookup } = useCategories();
   const chips = [];
 
   if (filters.category) {
-    const cat = CATEGORIES.find((c) => c.slug === filters.category);
+    const cat = categories.find((c) => c.slug === filters.category);
     chips.push({
       key: `cat-${filters.category}`,
       label: cat ? cat.name : filters.category,
@@ -43,7 +45,7 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
   }
 
   filters.subcategories.forEach((slug) => {
-    const sub = SUBCATEGORY_LOOKUP[slug];
+    const sub = subcategoryLookup[slug];
     chips.push({
       key: `sub-${slug}`,
       label: sub ? sub.name : slug,

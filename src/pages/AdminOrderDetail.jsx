@@ -14,6 +14,16 @@ const ORDER_STATUSES = [
   'RETURNED',
 ];
 
+const STATUS_TRANSITIONS = {
+  PLACED: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['SHIPPED', 'CANCELLED'],
+  SHIPPED: ['OUT_FOR_DELIVERY', 'DELIVERED'],
+  OUT_FOR_DELIVERY: ['DELIVERED'],
+  DELIVERED: ['RETURNED'],
+  CANCELLED: [],
+  RETURNED: [],
+};
+
 const formatStatus = (status) =>
   String(status || '')
     .toLowerCase()
@@ -253,9 +263,14 @@ export default function AdminOrderDetail() {
                   onChange={handleChange('orderStatus')}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  {ORDER_STATUSES.map((status) => (
-                    <option key={status} value={status}>{formatStatus(status)}</option>
-                  ))}
+                  {ORDER_STATUSES.map((status) => {
+                    const allowed = status === order.orderStatus || (STATUS_TRANSITIONS[order.orderStatus] || []).includes(status);
+                    return (
+                      <option key={status} value={status} disabled={!allowed}>
+                        {formatStatus(status)}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { cn } from '../../utils/cn';
-import { CATEGORIES, SIZES, PRICE_RANGE } from '../../constants/shop';
+import { SIZES, PRICE_RANGE } from '../../constants/shop';
+import { useCategories } from '../../hooks/useCategories';
 import { useDebounce } from '../../hooks/useDebounce';
 import Input from '../ui/Input';
 
@@ -25,9 +26,10 @@ export default function FilterSidebar({ filters, onChange, onClearAll, className
   const inStockId = useId();
   const minId = useId();
   const maxId = useId();
+  const { categories } = useCategories();
 
   // Subcategories for the currently selected category (none when "All").
-  const activeCategory = CATEGORIES.find((c) => c.slug === filters.category);
+  const activeCategory = categories.find((c) => c.slug === filters.category);
   const subcategories = activeCategory ? activeCategory.subcategories : [];
 
   const setCategory = (slug) => {
@@ -131,7 +133,7 @@ export default function FilterSidebar({ filters, onChange, onClearAll, className
           />
           <span>All</span>
         </label>
-        {CATEGORIES.map((cat) => (
+        {categories.map((cat) => (
           <label
             key={cat.slug}
             className="flex min-h-11 cursor-pointer items-center gap-2.5 text-ink-soft"

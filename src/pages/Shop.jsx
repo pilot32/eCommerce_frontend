@@ -17,8 +17,8 @@ import ActiveFilters from '../components/shop/ActiveFilters';
 
 import { useShopProducts } from '../hooks/useShopProducts';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useCategories } from '../hooks/useCategories';
 import { pluralize } from '../utils/format';
-import { CATEGORIES, SUBCATEGORY_LOOKUP } from '../constants/shop';
 
 /**
  * Shop — the product listing page. Reads the URL for category / subcategory /
@@ -29,6 +29,7 @@ import { CATEGORIES, SUBCATEGORY_LOOKUP } from '../constants/shop';
 export default function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const { categories, subcategoryLookup } = useCategories();
 
   // --- Read the URL into local working values ----------------------------
   const urlCategory = searchParams.get('category') || '';
@@ -153,9 +154,9 @@ export default function Shop() {
 
   // --- Heading + breadcrumb derived from context -------------------------
   const categoryName = urlCategory
-    ? CATEGORIES.find((c) => c.slug === urlCategory)?.name
+    ? categories.find((c) => c.slug === urlCategory)?.name
     : null;
-  const subcategoryName = urlSubcategory ? SUBCATEGORY_LOOKUP[urlSubcategory]?.name : null;
+  const subcategoryName = urlSubcategory ? subcategoryLookup[urlSubcategory]?.name : null;
 
   let title = 'Shop All';
   if (urlFilter === 'new') title = 'New Arrivals';

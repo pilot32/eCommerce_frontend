@@ -33,6 +33,9 @@ const Categories = lazy(() => import('./pages/Categories'));
 const Subcategories = lazy(() => import('./pages/Subcategories'));
 const Products = lazy(() => import('./pages/Products'));
 const Coupons = lazy(() => import('./pages/Coupons'));
+const Customers = lazy(() => import('./pages/Customers'));
+const Reviews = lazy(() => import('./pages/Reviews'));
+const Inventory = lazy(() => import('./pages/Inventory'));
 const AdminOrders = lazy(() => import('./pages/AdminOrders'));
 const AdminOrderDetail = lazy(() => import('./pages/AdminOrderDetail'));
 const CategoryBanners = lazy(() => import('./pages/CategoryBanners'));
@@ -82,6 +85,9 @@ function App() {
                     <Route path="subcategories" element={<Subcategories />} />
                     <Route path="products" element={<Products />} />
                     <Route path="coupons" element={<Coupons />} />
+                    <Route path="customers" element={<Customers />} />
+                    <Route path="reviews" element={<Reviews />} />
+                    <Route path="inventory" element={<Inventory />} />
                     <Route path="orders" element={<AdminOrders />} />
                     <Route path="orders/:id" element={<AdminOrderDetail />} />
                     <Route path="category-banners" element={<CategoryBanners />} />

@@ -1,0 +1,216 @@
+import { useCallback, useEffect, useState } from 'react';
+import { adminApi } from '../services/adminApi';
+import { useToast } from '../context/ToastContext';
+
+export default function Inventory() {
+  const { addToast } = useToast();
+  const [products, setProducts] = useState([]);
+  const [summary, setSummary] = useState({ outOfStockCount: 0, lowStockCount: 0 });
+  const [threshold, setThreshold] = useState(5);
+  const [filter, setFilter] = useState('low');
+  const [search, setSearch] = useState('');
+  const [draftStock, setDraftStock] = useState({});
+  const [savingId, setSavingId] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchInventory = useCallback(
+    async (nextFilter = filter, nextSearch = search) => {
+      setLoading(true);
+      try {
+        const res = await adminApi.getLowStock({
+          filter: nextFilter,
+          search: nextSearch || undefined,
+          limit: 50,
+        });
+        const data = res.data?.data || res.data || {};
+        const list = Array.isArray(data.products) ? data.products : [];
+        setProducts(list);
+        setSummary(data.summary || { outOfStockCount: 0, lowStockCount: 0 });
+        if (data.threshold != null) setThreshold(data.threshold);
+        setDraftStock(
+          list.reduce((acc, p) => ({ ...acc, [p._id]: String(p.stock ?? 0) }), {})
+        );
+      } catch (err) {
+        addToast(err.response?.data?.message || 'Failed to load inventory', 'error');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [filter, search, addToast]
+  );
+
+  useEffect(() => {
+    fetchInventory(filter, search);
+  }, [filter]);
+
+  const handleSaveStock = async (product) => {
+    const nextValue = Number.parseInt(draftStock[product._id], 10);
+    if (!Number.isInteger(nextValue) || nextValue < 0) {
+      addToast('Enter a valid stock quantity (0 or more)', 'error');
+      return;
+    }
+
+    setSavingId(product._id);
+    try {
+      await adminApi.updateInventoryStock(product._id, { stock: nextValue });
+      addToast(`Updated stock for ${product.name}`, 'success');
+      await fetchInventory(filter, search);
+    } catch (err) {
+      addToast(err.response?.data?.message || 'Stock update failed', 'error');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Inventory</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            {summary.outOfStockCount} out of stock · {summary.lowStockCount} low stock (≤ {threshold})
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => fetchInventory(filter, search)}
+          className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
+        >
+          Refresh
+        </button>
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-lg bg-white p-4 shadow">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: 'low', label: `Low Stock (≤ ${threshold})` },
+            { id: 'out', label: 'Out of Stock' },
+            { id: 'all', label: 'All Products' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                filter === tab.id
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            fetchInventory(filter, search);
+          }}
+          className="flex gap-2"
+        >
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search products"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+          >
+            Search
+          </button>
+        </form>
+      </div>
+
+      {loading ? (
+        <p className="text-gray-500">Loading inventory...</p>
+      ) : (
+        <div className="overflow-hidden rounded-lg bg-white shadow">
+          <div className="overflow-x-auto">
+            <table className="min-w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Product</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Category</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Current Stock</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Update Stock</th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase text-gray-500">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {products.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="py-8 text-center text-gray-500">
+                      No products match this stock view.
+                    </td>
+                  </tr>
+                ) : (
+                  products.map((product) => (
+                    <tr key={product._id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          {product.images?.[0] && (
+                            <img src={product.images[0]} alt="" className="h-10 w-10 rounded object-cover" />
+                          )}
+                          <div>
+                            <p className="text-sm font-medium text-gray-900">{product.name}</p>
+                            <p className="text-xs text-gray-500">
+                              {product.isActive ? 'Active' : 'Inactive'}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-600">
+                        {product.categoryId?.name || '-'}
+                      </td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            product.stock === 0
+                              ? 'bg-red-100 text-red-700'
+                              : product.stock <= threshold
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-green-100 text-green-700'
+                          }`}
+                        >
+                          {product.stock}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <input
+                          type="number"
+                          min="0"
+                          value={draftStock[product._id] ?? '0'}
+                          onChange={(e) =>
+                            setDraftStock((prev) => ({ ...prev, [product._id]: e.target.value }))
+                          }
+                          className="w-24 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button
+                          type="button"
+                          disabled={
+                            savingId === product._id ||
+                            Number(draftStock[product._id]) === Number(product.stock)
+                          }
+                          onClick={() => handleSaveStock(product)}
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800 disabled:cursor-not-allowed disabled:text-gray-400"
+                        >
+                          {savingId === product._id ? 'Saving...' : 'Save'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

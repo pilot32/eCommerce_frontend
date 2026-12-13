@@ -1,6 +1,9 @@
 import { productApi } from './productApi';
+import { categoryApi } from './categoryApi';
+import { subcategoryApi } from './subcategoryApi';
 import { normalizeProduct } from '../utils/product';
 import { SAMPLE_PRODUCTS } from '../constants/sampleData';
+import { CATEGORIES } from '../constants/shop';
 
 /**
  * Single source of truth for the product catalogue.
@@ -50,4 +53,55 @@ export function loadCatalog({ force = false, params = {} } = {}) {
 
 export function clearCatalogCache() {
   cache.clear();
+}
+
+let categoriesPromise = null;
+
+export function loadCategories({ force = false } = {}) {
+  if (categoriesPromise && !force) return categoriesPromise;
+
+  categoriesPromise = Promise.all([
+    categoryApi.getCustomerAll(),
+    subcategoryApi.getCustomerAll(),
+  ])
+    .then(([catRes, subRes]) => {
+      const rawCats = catRes.data?.categories || catRes.data || [];
+      const rawSubs = subRes.data?.subcategories || subRes.data || [];
+      const cats = Array.isArray(rawCats) ? rawCats : [];
+      const subs = Array.isArray(rawSubs) ? rawSubs : [];
+
+      if (cats.length === 0) return CATEGORIES;
+
+      return cats.map((cat) => {
+        const catId = String(cat._id || cat.id || '');
+        const catSlug = String(cat.slug || '').toLowerCase();
+        const children = subs
+          .filter((sub) => {
+            const parentId =
+              sub.categoryId && typeof sub.categoryId === 'object'
+                ? sub.categoryId._id
+                : sub.categoryId;
+            return String(parentId || '') === catId;
+          })
+          .map((sub) => ({
+            _id: sub._id,
+            slug: String(sub.slug || '').toLowerCase(),
+            name: sub.name,
+          }));
+
+        return {
+          _id: cat._id,
+          slug: catSlug,
+          name: cat.name,
+          subcategories: children,
+        };
+      });
+    })
+    .catch(() => CATEGORIES);
+
+  return categoriesPromise;
+}
+
+export function clearCategoriesCache() {
+  categoriesPromise = null;
 }

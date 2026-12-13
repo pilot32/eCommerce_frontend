@@ -24,7 +24,7 @@ import { getCartItemKey } from '../utils/cart';
  * summary. Owns the applied-coupon state and the (mock) checkout flow.
  */
 export default function Cart() {
-  const { cart, loading: cartLoading, clearCart, refreshCart, cartCount, cartTotal, coupon, applyCoupon } = useCart();
+  const { cart, loading: cartLoading, clearCart, refreshCart, cartCount, cartTotal, coupon, applyCoupon, removeCoupon } = useCart();
   const { token, loading: authLoading } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -99,6 +99,15 @@ export default function Cart() {
       addToast(`${result.code} applied`, 'success');
     } catch (err) {
       addToast(err.response?.data?.message || err.message || 'Invalid coupon code', 'error');
+    }
+  };
+
+  const handleRemoveCoupon = async () => {
+    try {
+      await removeCoupon();
+      addToast('Coupon removed', 'info');
+    } catch (err) {
+      addToast(err.response?.data?.message || 'Could not remove coupon', 'error');
     }
   };
 
@@ -323,6 +332,7 @@ export default function Cart() {
               paymentMethod={paymentMethod}
               onPaymentMethodChange={setPaymentMethod}
               onApplyCoupon={handleApplyCoupon}
+              onRemoveCoupon={handleRemoveCoupon}
               onCheckout={handleCheckout}
               checkoutLabel={placingOrder ? 'Processing Order...' : paymentMethod === 'COD' ? 'Place COD Order' : 'Pay Online (Test)'}
               checkoutDisabled={placingOrder || addressLoading || shippingLoading || Boolean(token && defaultAddress && !shippingQuote)}
