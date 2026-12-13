@@ -67,13 +67,14 @@ export const FOOTER_LINKS = {
   'Customer Care': [
     { label: 'Contact Us', to: '/contact' },
     { label: 'Track Order', to: '/profile?tab=orders' },
-    { label: 'Shipping & Returns', to: '/contact#faq' },
-    { label: 'FAQs', to: '/contact#faq' },
+    { label: 'Shipping Policy', to: '/shipping-policy' },
+    { label: 'Returns & Exchange', to: '/return-policy' },
+    { label: 'FAQs', to: '/faq' },
   ],
   Company: [
     { label: 'About Wornora', to: '/about' },
-    { label: 'Shop All', to: '/shop' },
-    { label: 'My Account', to: '/profile' },
+    { label: 'Privacy Policy', to: '/privacy-policy' },
+    { label: 'Terms & Conditions', to: '/terms' },
   ],
 };
 

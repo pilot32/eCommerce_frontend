@@ -83,6 +83,9 @@ export default function ProductTabs({
   const setActive = onTabChange ?? setInternalTab;
 
   const [reviews, setReviews] = useState([]);
+  const [reviewTotal, setReviewTotal] = useState(null);
+  const [reviewPage, setReviewPage] = useState(1);
+  const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [eligibility, setEligibility] = useState(null);
   const [editingReview, setEditingReview] = useState(null);
@@ -95,18 +98,22 @@ export default function ProductTabs({
   const loadReviews = useCallback(async () => {
     if (!isBackendProduct) {
       setReviews([]);
+      setReviewTotal(0);
       return;
     }
 
     setReviewsLoading(true);
     try {
-      const requests = [reviewApi.getProductReviews(product._id, { limit: 20 })];
+      const requests = [reviewApi.getProductReviews(product._id, { page: 1, limit: 20 })];
       if (token) {
         requests.push(reviewApi.getEligibility(product._id).catch(() => null));
       }
       const [listRes, eligRes] = await Promise.all(requests);
       const list = listRes?.data?.reviews || listRes?.data?.data?.reviews || [];
+      const pagination = listRes?.data?.pagination || listRes?.data?.data?.pagination;
       setReviews(Array.isArray(list) ? list : []);
+      setReviewPage(1);
+      setReviewTotal(pagination?.totalItems ?? (Array.isArray(list) ? list.length : 0));
       if (eligRes) {
         setEligibility(eligRes.data?.data || eligRes.data);
       } else {
@@ -114,10 +121,36 @@ export default function ProductTabs({
       }
     } catch {
       setReviews([]);
+      setReviewTotal(null);
     } finally {
       setReviewsLoading(false);
     }
   }, [isBackendProduct, product._id, token]);
+
+  const handleLoadMoreReviews = async () => {
+    if (!isBackendProduct || loadingMoreReviews) return;
+    const nextPage = reviewPage + 1;
+    setLoadingMoreReviews(true);
+    try {
+      const listRes = await reviewApi.getProductReviews(product._id, { page: nextPage, limit: 20 });
+      const more = listRes?.data?.reviews || listRes?.data?.data?.reviews || [];
+      const pagination = listRes?.data?.pagination || listRes?.data?.data?.pagination;
+      if (Array.isArray(more) && more.length > 0) {
+        setReviews((prev) => {
+          const seen = new Set(prev.map((r) => r._id));
+          return [...prev, ...more.filter((r) => !seen.has(r._id))];
+        });
+        setReviewPage(nextPage);
+      }
+      if (pagination?.totalItems !== undefined) {
+        setReviewTotal(pagination.totalItems);
+      }
+    } catch {
+      addToast('Could not load more reviews', 'error');
+    } finally {
+      setLoadingMoreReviews(false);
+    }
+  };
 
   useEffect(() => {
     loadReviews();
@@ -180,7 +213,7 @@ export default function ProductTabs({
     }
   };
 
-  const reviewCountDisplay = reviews.length || product.reviewCount || 0;
+  const reviewCountDisplay = reviewTotal ?? product.reviewCount ?? reviews.length;
 
   const tabs = [
     { id: 'description', label: 'Description' },
@@ -419,6 +452,20 @@ export default function ProductTabs({
                   );
                 })}
               </ul>
+            )}
+
+            {reviewTotal != null && reviews.length < reviewTotal && (
+              <div className="pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={loadingMoreReviews}
+                  onClick={handleLoadMoreReviews}
+                >
+                  Load more reviews ({reviewTotal - reviews.length} remaining)
+                </Button>
+              </div>
             )}
           </div>
         )}

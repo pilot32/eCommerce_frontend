@@ -5,6 +5,7 @@ import ProductGrid from '../components/product/ProductGrid';
 import HeroCarousel from '../components/home/HeroCarousel';
 import CategoryShowcase from '../components/home/CategoryShowcase';
 import EditorialFeature from '../components/home/EditorialFeature';
+import PromoBanners from '../components/home/PromoBanners';
 import WhyShopWithUs from '../components/home/WhyShopWithUs';
 
 /**
@@ -35,6 +36,8 @@ export default function Home() {
       </Section>
 
       {!loading && <EditorialFeature products={featuredCollection.slice(0, 3)} />}
+
+      <PromoBanners />
 
       <WhyShopWithUs />
     </>

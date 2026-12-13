@@ -20,6 +20,8 @@ const sortToBackendParams = (sort) => {
 
 const buildBackendParams = (filters, sort, limit) => ({
   limit,
+  category: filters.category || undefined,
+  subcategory: filters.subcategories?.length === 1 ? filters.subcategories[0] : undefined,
   search: filters.search || undefined,
   minPrice: filters.minPrice,
   maxPrice: filters.maxPrice,
@@ -37,9 +39,10 @@ const buildBackendParams = (filters, sort, limit) => ({
  * @param {number} [options.pageSize]
  */
 export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCTS_PER_PAGE }) {
+  const singleSubcategory = filters.subcategories?.length === 1 ? filters.subcategories[0] : undefined;
   const backendParams = useMemo(
     () => buildBackendParams(filters, sort, 100),
-    [filters.search, filters.minPrice, filters.maxPrice, filters.inStockOnly, sort]
+    [filters.category, singleSubcategory, filters.search, filters.minPrice, filters.maxPrice, filters.inStockOnly, sort]
   );
   const { products: all, loading, error } = useCatalog({ params: backendParams });
   const [visibleCount, setVisibleCount] = useState(pageSize);

@@ -5,26 +5,31 @@ import { useToast } from '../context/ToastContext';
 export default function Inventory() {
   const { addToast } = useToast();
   const [products, setProducts] = useState([]);
+  const [pagination, setPagination] = useState(null);
   const [summary, setSummary] = useState({ outOfStockCount: 0, lowStockCount: 0 });
   const [threshold, setThreshold] = useState(5);
   const [filter, setFilter] = useState('low');
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [draftStock, setDraftStock] = useState({});
   const [savingId, setSavingId] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const fetchInventory = useCallback(
-    async (nextFilter = filter, nextSearch = search) => {
+    async (nextFilter = filter, nextSearch = appliedSearch, nextPage = page) => {
       setLoading(true);
       try {
         const res = await adminApi.getLowStock({
           filter: nextFilter,
           search: nextSearch || undefined,
-          limit: 50,
+          page: nextPage,
+          limit: 25,
         });
         const data = res.data?.data || res.data || {};
         const list = Array.isArray(data.products) ? data.products : [];
         setProducts(list);
+        setPagination(data.pagination || null);
         setSummary(data.summary || { outOfStockCount: 0, lowStockCount: 0 });
         if (data.threshold != null) setThreshold(data.threshold);
         setDraftStock(
@@ -36,12 +41,12 @@ export default function Inventory() {
         setLoading(false);
       }
     },
-    [filter, search, addToast]
+    [filter, appliedSearch, page, addToast]
   );
 
   useEffect(() => {
-    fetchInventory(filter, search);
-  }, [filter]);
+    fetchInventory(filter, appliedSearch, page);
+  }, [filter, appliedSearch, page]);
 
   const handleSaveStock = async (product) => {
     const nextValue = Number.parseInt(draftStock[product._id], 10);
@@ -54,7 +59,7 @@ export default function Inventory() {
     try {
       await adminApi.updateInventoryStock(product._id, { stock: nextValue });
       addToast(`Updated stock for ${product.name}`, 'success');
-      await fetchInventory(filter, search);
+      await fetchInventory(filter, appliedSearch, page);
     } catch (err) {
       addToast(err.response?.data?.message || 'Stock update failed', 'error');
     } finally {
@@ -73,7 +78,7 @@ export default function Inventory() {
         </div>
         <button
           type="button"
-          onClick={() => fetchInventory(filter, search)}
+          onClick={() => fetchInventory(filter, appliedSearch, page)}
           className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
         >
           Refresh
@@ -90,7 +95,10 @@ export default function Inventory() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setFilter(tab.id)}
+              onClick={() => {
+                setPage(1);
+                setFilter(tab.id);
+              }}
               className={`rounded-lg px-4 py-2 text-sm font-medium ${
                 filter === tab.id
                   ? 'bg-blue-600 text-white'
@@ -105,7 +113,13 @@ export default function Inventory() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            fetchInventory(filter, search);
+            const trimmed = search.trim();
+            if (trimmed === appliedSearch && page === 1) {
+              fetchInventory(filter, trimmed, 1);
+              return;
+            }
+            setPage(1);
+            setAppliedSearch(trimmed);
           }}
           className="flex gap-2"
         >
@@ -121,6 +135,17 @@ export default function Inventory() {
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
           >
             Search
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setAppliedSearch('');
+              setPage(1);
+            }}
+            className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
+          >
+            Reset
           </button>
         </form>
       </div>
@@ -208,6 +233,32 @@ export default function Inventory() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {pagination && pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+          <span>
+            Page {pagination.currentPage} of {pagination.totalPages}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!pagination.hasPrevPage}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={!pagination.hasNextPage}
+              onClick={() => setPage((p) => p + 1)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Next
+            </button>
           </div>
         </div>
       )}

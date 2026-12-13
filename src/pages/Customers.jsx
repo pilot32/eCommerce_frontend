@@ -8,6 +8,7 @@ export default function Customers() {
   const [customers, setCustomers] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -17,7 +18,7 @@ export default function Customers() {
   const [updatingId, setUpdatingId] = useState(null);
 
   const fetchCustomers = useCallback(
-    async (nextSearch = search, nextStatus = status, nextPage = page) => {
+    async (nextSearch = appliedSearch, nextStatus = status, nextPage = page) => {
       setLoading(true);
       setError('');
       try {
@@ -38,17 +39,29 @@ export default function Customers() {
         setLoading(false);
       }
     },
-    [search, status, page, addToast]
+    [appliedSearch, status, page, addToast]
   );
 
   useEffect(() => {
-    fetchCustomers(search, status, page);
-  }, [status, page]);
+    fetchCustomers(appliedSearch, status, page);
+  }, [appliedSearch, status, page]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    const trimmed = search.trim();
+    if (trimmed === appliedSearch && page === 1) {
+      fetchCustomers(trimmed, status, 1);
+      return;
+    }
     setPage(1);
-    fetchCustomers(search, status, 1);
+    setAppliedSearch(trimmed);
+  };
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setAppliedSearch('');
+    setStatus('all');
+    setPage(1);
   };
 
   const handleInspect = async (customerId) => {
@@ -72,7 +85,7 @@ export default function Customers() {
     try {
       await adminApi.updateCustomerStatus(customer._id, { isBlocked: nextBlocked });
       addToast(`Customer ${nextBlocked ? 'suspended' : 'reactivated'}`, 'success');
-      await fetchCustomers(search, status, page);
+      await fetchCustomers(appliedSearch, status, page);
       if (selected?.customer?._id === customer._id) {
         await handleInspect(customer._id);
       }
@@ -94,7 +107,7 @@ export default function Customers() {
         </div>
         <button
           type="button"
-          onClick={() => fetchCustomers(search, status, page)}
+          onClick={() => fetchCustomers(appliedSearch, status, page)}
           className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
         >
           Refresh
@@ -132,6 +145,13 @@ export default function Customers() {
           className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
         >
           Search
+        </button>
+        <button
+          type="button"
+          onClick={handleResetFilters}
+          className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
+        >
+          Reset
         </button>
       </form>
 

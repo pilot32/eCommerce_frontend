@@ -8,6 +8,7 @@ export default function Reviews() {
   const [reviews, setReviews] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [ratingFilter, setRatingFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -15,14 +16,14 @@ export default function Reviews() {
   const [error, setError] = useState('');
 
   const fetchReviews = useCallback(
-    async (nextPage = page) => {
+    async (nextPage = page, nextSearch = appliedSearch) => {
       setLoading(true);
       setError('');
       try {
         const params = {
           page: nextPage,
           limit: 20,
-          ...(search ? { search } : {}),
+          ...(nextSearch ? { search: nextSearch } : {}),
           ...(statusFilter !== '' ? { isActive: statusFilter } : {}),
           ...(ratingFilter ? { rating: ratingFilter } : {}),
         };
@@ -38,12 +39,12 @@ export default function Reviews() {
         setLoading(false);
       }
     },
-    [page, search, statusFilter, ratingFilter, addToast]
+    [page, appliedSearch, statusFilter, ratingFilter, addToast]
   );
 
   useEffect(() => {
-    fetchReviews(page);
-  }, [page, statusFilter, ratingFilter]);
+    fetchReviews(page, appliedSearch);
+  }, [page, appliedSearch, statusFilter, ratingFilter]);
 
   const handleToggleStatus = async (review) => {
     try {
@@ -85,8 +86,13 @@ export default function Reviews() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          const trimmed = search.trim();
+          if (trimmed === appliedSearch && page === 1) {
+            fetchReviews(1, trimmed);
+            return;
+          }
           setPage(1);
-          fetchReviews(1);
+          setAppliedSearch(trimmed);
         }}
         className="mb-6 grid grid-cols-1 gap-4 rounded-lg bg-white p-4 shadow md:grid-cols-4"
       >
@@ -136,6 +142,19 @@ export default function Reviews() {
         <div className="flex items-end gap-2">
           <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
             Apply
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setAppliedSearch('');
+              setStatusFilter('');
+              setRatingFilter('');
+              setPage(1);
+            }}
+            className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
+          >
+            Reset
           </button>
         </div>
       </form>

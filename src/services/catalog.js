@@ -19,6 +19,8 @@ const cacheKey = (params) => JSON.stringify(params || {});
 const hasActiveFilters = (params = {}) =>
   Boolean(
     params.search ||
+      params.category ||
+      params.subcategory ||
       params.minPrice !== undefined ||
       params.maxPrice !== undefined ||
       params.inStock ||
