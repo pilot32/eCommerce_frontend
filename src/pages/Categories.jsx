@@ -40,12 +40,19 @@ const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
+    const trimmedSlug = form.slug.trim().toLowerCase();
+    const payload = {
+      name: form.name.trim(),
+      isActive: form.isActive,
+      image: form.image.trim(),
+      ...(trimmedSlug ? { slug: trimmedSlug } : {}),
+    };
     try {
       if (editingId) {
-        await categoryApi.update(editingId, form);
+        await categoryApi.update(editingId, payload);
         addToast('Category updated successfully!', 'success');
       } else {
-        await categoryApi.create(form);
+        await categoryApi.create(payload);
         addToast('Category created successfully!', 'success');
       }
       resetForm();
@@ -129,6 +136,8 @@ const handleSubmit = async (e) => {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   required
+                  minLength={2}
+                  maxLength={50}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>

@@ -8,37 +8,45 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-useEffect(() => {
-  try {
-    const savedToken = localStorage.getItem('token');
-    const savedUser = localStorage.getItem('user');
+  useEffect(() => {
+    try {
+      const savedToken = localStorage.getItem('token');
+      const savedUser = localStorage.getItem('user');
 
-    if (savedToken && savedUser) {
-      setToken(savedToken);
-      setUser(JSON.parse(savedUser));
+      if (savedToken && savedUser) {
+        setToken(savedToken);
+        setUser(JSON.parse(savedUser));
+      }
+    } catch (error) {
+      console.error('Failed to restore auth state:', error);
+
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error('Failed to restore auth state:', error);
+  }, []);
 
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-  } finally {
-    setLoading(false);
-  }
-}, []);
+  const requestOtp = async (email, name) => {
+    const trimmedEmail = (email || '').trim().toLowerCase();
+    const trimmedName = (name || '').trim();
+    const payload = trimmedName
+      ? { email: trimmedEmail, name: trimmedName }
+      : { email: trimmedEmail };
+    const response = await authApi.requestOtp(payload);
+    return response.data;
+  };
 
-  const login = async (email, password) => {
-    const response = await authApi.login({ email, password });
+  const verifyOtp = async (email, code) => {
+    const response = await authApi.verifyOtp({
+      email: (email || '').trim().toLowerCase(),
+      code: (code || '').trim(),
+    });
     const { user: userData, token: authToken } = response.data;
     setUser(userData);
     setToken(authToken);
     localStorage.setItem('token', authToken);
     localStorage.setItem('user', JSON.stringify(userData));
-    return response.data;
-  };
-
-  const register = async (name, email, password) => {
-    const response = await authApi.register({ name, email, password });
     return response.data;
   };
 
@@ -52,7 +60,7 @@ useEffect(() => {
   const isAdmin = user?.role === 'ADMIN';
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, isAdmin }}>
+    <AuthContext.Provider value={{ user, token, loading, requestOtp, verifyOtp, logout, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

@@ -3,6 +3,8 @@ import { subcategoryApi } from '../services/subcategoryApi';
 import { categoryApi } from '../services/categoryApi';
 import { useToast } from '../context/ToastContext';
 
+const getId = (value) => (value && typeof value === 'object' ? value._id : value);
+
 export default function Subcategories() {
   const { addToast } = useToast();
   const [subcategories, setSubcategories] = useState([]);
@@ -59,12 +61,18 @@ export default function Subcategories() {
     e.preventDefault();
     setError('');
     setSubmitting(true);
+    const payload = {
+      name: form.name.trim(),
+      categoryId: getId(form.categoryId) || '',
+      image: form.image.trim(),
+      isActive: form.isActive,
+    };
     try {
       if (editingId) {
-        await subcategoryApi.update(editingId, form);
+        await subcategoryApi.update(editingId, payload);
         addToast('Subcategory updated successfully!', 'success');
       } else {
-        await subcategoryApi.create(form);
+        await subcategoryApi.create(payload);
         addToast('Subcategory created successfully!', 'success');
       }
       resetForm();
@@ -81,7 +89,7 @@ export default function Subcategories() {
   const handleEdit = (sub) => {
     setForm({
       name: sub.name || '',
-      categoryId: sub.categoryId || '',
+      categoryId: getId(sub.categoryId) || '',
       image: sub.image || '',
       isActive: sub.isActive ?? true,
     });
@@ -115,7 +123,8 @@ export default function Subcategories() {
   };
 
   const getCategoryName = (catId) => {
-    const cat = categories.find((c) => c._id === catId);
+    const id = getId(catId);
+    const cat = categories.find((c) => c._id === id);
     return cat ? cat.name : '-';
   };
 

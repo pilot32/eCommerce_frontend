@@ -212,11 +212,17 @@ const uploadFiles = async (files) => {
       return;
     }
 
+    const hasStock = form.stock !== '' && form.stock !== null && form.stock !== undefined;
+    const hasDiscountedPrice = form.discountedPrice !== '' && form.discountedPrice !== null && form.discountedPrice !== undefined;
     const payload = {
       ...form,
+      name: form.name.trim(),
+      description: form.description.trim(),
       price: Number(form.price),
-      stock: form.stock ? Number(form.stock) : undefined,
-      discountedPrice: form.discountedPrice ? Number(form.discountedPrice) : undefined,
+      stock: hasStock ? Number(form.stock) : undefined,
+      discountedPrice: hasDiscountedPrice
+        ? Number(form.discountedPrice)
+        : (editingId ? null : undefined),
       images: form.images,
       categoryId: form.categoryId || undefined,
       subcategoryId: form.subcategoryId || undefined,
@@ -263,8 +269,8 @@ const uploadFiles = async (files) => {
     setForm({
       name: product.name || '', description: product.description || '',
       categoryId: getId(product.categoryId) || '', subcategoryId: getId(product.subcategoryId) || '',
-      price: product.price || '', discountedPrice: product.discountedPrice || '',
-      stock: product.stock || '',
+      price: product.price ?? '', discountedPrice: product.discountedPrice ?? '',
+      stock: product.stock ?? '',
 
       images: Array.isArray(product.images)
         ? [...product.images]
@@ -347,15 +353,15 @@ return (
                 <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                <select value={form.categoryId} onChange={(e) => { setForm({ ...form, categoryId: e.target.value, subcategoryId: '' }); fetchSubcategories(e.target.value); }} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                <select value={form.categoryId} onChange={(e) => { setForm({ ...form, categoryId: e.target.value, subcategoryId: '' }); fetchSubcategories(e.target.value); }} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="">Select Category</option>
                   {categories.map((cat) => <option key={cat._id} value={cat._id}>{cat.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory</label>
-                <select value={form.subcategoryId} onChange={(e) => setForm({ ...form, subcategoryId: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory *</label>
+                <select value={form.subcategoryId} onChange={(e) => setForm({ ...form, subcategoryId: e.target.value })} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="">Select Subcategory</option>
                   {subcategories.map((sub) => <option key={sub._id} value={sub._id}>{sub.name}</option>)}
                 </select>
@@ -373,8 +379,8 @@ return (
                 <input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} min="0" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows="3" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
+                <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required minLength={10} maxLength={2000} rows="3" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
 
               <div>

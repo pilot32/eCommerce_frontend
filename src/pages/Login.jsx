@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, Navigate } from 'react-router-dom';
-import { Mail, Lock, ArrowLeft } from 'lucide-react';
+import { User, Mail, KeyRound, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Logo from '../components/ui/Logo';
@@ -8,42 +8,111 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import SmartImage from '../components/ui/SmartImage';
 
+const RESEND_COOLDOWN_SECONDS = 60;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * Standalone, brand-styled sign-in page (rendered outside StoreLayout).
- * Two-column split: a full-height fashion image on the left (lg+) and the
- * sign-in form on the right. Preserves the original admin role redirect.
+ * Uses a two-step Email OTP flow backed by /api/auth/request-otp and /api/auth/verify-otp.
+ * If the email has no account yet, reveals a Full name field inline so the user can
+ * register and receive their OTP in the same flow.
  */
 export default function Login() {
-  const { token, user, login, isAdmin } = useAuth();
+  const { token, user, requestOtp, verifyOtp, isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
+  const [step, setStep] = useState('email'); // 'email' | 'otp'
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [name, setName] = useState('');
+  const [needsName, setNeedsName] = useState(false);
+  const [code, setCode] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Already signed in → send to the correct side.
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const timer = setTimeout(() => setCooldown((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  // Already signed in -> send to the correct side.
   if (token && user) {
     return <Navigate to={isAdmin ? '/admin' : '/'} replace />;
   }
 
-  const handleSubmit = async (e) => {
+  const validateRequestStep = () => {
+    const errs = {};
+    const trimmedEmail = email.trim();
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      errs.email = 'Please enter a valid email address.';
+    }
+    if (needsName) {
+      const trimmedName = name.trim();
+      if (trimmedName.length < 2 || trimmedName.length > 80) {
+        errs.name = 'Full name must be between 2 and 80 characters.';
+      }
+    }
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleRequestOtp = async (e) => {
+    e?.preventDefault();
+    setError('');
+
+    if (!validateRequestStep()) return;
+
+    setLoading(true);
+    try {
+      const data = await requestOtp(email, needsName ? name : undefined);
+      setStep('otp');
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      addToast(data?.message || 'Verification code sent to your email.', 'success');
+    } catch (err) {
+      const resData = err?.response?.data;
+      const msg =
+        resData?.message || 'Unable to send verification code. Please try again.';
+      const requiresName =
+        Boolean(resData?.requiresName) ||
+        /name is required/i.test(msg);
+
+      if (requiresName) {
+        setNeedsName(true);
+        const promptMsg = 'No account found for this email. Enter your full name below to create an account and receive your verification code.';
+        setError(promptMsg);
+        addToast('Please enter your full name to create your account.', 'info');
+      } else {
+        setError(msg);
+        addToast(msg, 'error');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
+    const sanitizedCode = code.trim();
+    if (!/^\d{6}$/.test(sanitizedCode)) {
+      setError('Please enter the 6-digit verification code.');
+      return;
+    }
+
+    setLoading(true);
     try {
-      const data = await login(email, password);
+      const data = await verifyOtp(email, sanitizedCode);
       addToast('Welcome back!', 'success');
 
-      // Resolve role from the freshest source so admins always reach /admin.
       const role = data?.user?.role || JSON.parse(localStorage.getItem('user') || '{}').role;
       navigate(role === 'ADMIN' ? '/admin' : '/');
     } catch (err) {
       const msg =
-        err?.response?.data?.message || 'Login failed. Please check your credentials.';
+        err?.response?.data?.message || 'Verification failed. Please check your code.';
       setError(msg);
       addToast(msg, 'error');
     } finally {
@@ -71,8 +140,8 @@ export default function Login() {
               Handcrafted elegance, woven for you.
             </p>
             <p className="mt-4 text-sm leading-relaxed text-cream/80">
-              Sign in to revisit your wishlist, track orders and continue your
-              journey through India&rsquo;s finest ethnic wear.
+              Sign in with a one-time email code to revisit your wishlist, track
+              orders and continue your journey through India&rsquo;s finest ethnic wear.
             </p>
           </div>
         </div>
@@ -100,7 +169,9 @@ export default function Login() {
               Sign in to your account
             </h1>
             <p className="mt-2 text-sm text-ink-mute">
-              Enter your details below to continue.
+              {step === 'email'
+                ? 'Enter your email address to receive a 6-digit verification code.'
+                : `Enter the 6-digit code sent to ${email.trim()}.`}
             </p>
 
             {error && (
@@ -112,60 +183,109 @@ export default function Login() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
-              <Input
-                label="Email address"
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                leftIcon={<Mail size={18} aria-hidden="true" />}
-              />
+            {step === 'email' ? (
+              <form onSubmit={handleRequestOtp} className="mt-6 space-y-5" noValidate>
+                <Input
+                  label="Email address"
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (needsName) {
+                      setNeedsName(false);
+                      setName('');
+                    }
+                    if (fieldErrors.email) {
+                      setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                    }
+                  }}
+                  placeholder="you@example.com"
+                  error={fieldErrors.email}
+                  leftIcon={<Mail size={18} aria-hidden="true" />}
+                />
 
-              <Input
-                label="Password"
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                leftIcon={<Lock size={18} aria-hidden="true" />}
-              />
-
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="remember"
-                  className="flex cursor-pointer items-center gap-2 font-accent text-sm text-ink-soft"
-                >
-                  <input
-                    id="remember"
-                    name="remember"
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(e) => setRemember(e.target.checked)}
-                    className="h-4 w-4 rounded-sm border-sand text-gold accent-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+                {needsName && (
+                  <Input
+                    label="Full name"
+                    id="name"
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (fieldErrors.name) {
+                        setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                      }
+                    }}
+                    placeholder="Your full name"
+                    error={fieldErrors.name}
+                    leftIcon={<User size={18} aria-hidden="true" />}
                   />
-                  Remember me
-                </label>
-                <a
-                  href="#"
-                  className="font-accent text-sm text-gold-dark transition-colors hover:text-gold"
-                >
-                  Forgot password?
-                </a>
-              </div>
+                )}
 
-              <Button type="submit" fullWidth size="lg" loading={loading}>
-                {loading ? 'Signing in…' : 'Sign in'}
-              </Button>
-            </form>
+                <Button type="submit" fullWidth size="lg" loading={loading}>
+                  {loading
+                    ? 'Sending code…'
+                    : needsName
+                      ? 'Create account & Send code'
+                      : 'Send verification code'}
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5" noValidate>
+                <Input
+                  label="Verification code"
+                  id="otp-code"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit code"
+                  hint="The code expires in 10 minutes."
+                  leftIcon={<KeyRound size={18} aria-hidden="true" />}
+                />
+
+                <Button type="submit" fullWidth size="lg" loading={loading}>
+                  {loading ? 'Verifying…' : 'Verify & Sign in'}
+                </Button>
+
+                <div className="flex items-center justify-between text-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('email');
+                      setCode('');
+                      setNeedsName(false);
+                      setName('');
+                      setError('');
+                    }}
+                    className="font-accent text-ink-soft transition-colors hover:text-gold-dark"
+                  >
+                    Change email
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || loading}
+                    onClick={handleRequestOtp}
+                    className="font-accent text-gold-dark transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+                  </button>
+                </div>
+              </form>
+            )}
 
             <p className="mt-8 text-center text-sm text-ink-mute">
               New to Wornora?{' '}
