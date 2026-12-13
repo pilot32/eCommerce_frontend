@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 import Container from '../components/ui/Container';
 import Section from '../components/ui/Section';
 import Breadcrumb from '../components/ui/Breadcrumb';
@@ -48,9 +48,17 @@ function ProductDetailsSkeleton() {
  */
 export default function ProductDetails() {
   const { id } = useParams();
+  const { hash } = useLocation();
   const { product, related, loading, error, refreshProduct } = useProduct(id);
-  const [activeTab, setActiveTab] = useState('description');
+  const [activeTab, setActiveTab] = useState(hash === '#reviews' ? 'reviews' : 'description');
   const tabsRef = useRef(null);
+
+  useEffect(() => {
+    if (hash === '#reviews' && !loading && product) {
+      setActiveTab('reviews');
+      tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [hash, loading, product]);
 
   const handleViewReviews = () => {
     setActiveTab('reviews');
@@ -95,12 +103,13 @@ export default function ProductDetails() {
         <Breadcrumb items={breadcrumbItems} className="mb-8" />
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-          <ProductGallery product={product} />
-          <ProductInfo product={product} onViewReviews={handleViewReviews} />
+          <ProductGallery key={`gallery-${product._id}`} product={product} />
+          <ProductInfo key={`info-${product._id}`} product={product} onViewReviews={handleViewReviews} />
         </div>
 
-        <div ref={tabsRef} className="mt-12 sm:mt-16 scroll-mt-24">
+        <div ref={tabsRef} id="reviews" className="mt-12 sm:mt-16 scroll-mt-24">
           <ProductTabs
+            key={`tabs-${product._id}`}
             product={product}
             activeTab={activeTab}
             onTabChange={setActiveTab}

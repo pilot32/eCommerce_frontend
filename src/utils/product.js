@@ -123,6 +123,7 @@ export function normalizeProduct(raw) {
     stock: raw.stock ?? 12,
     isActive: raw.isActive !== undefined ? Boolean(raw.isActive) : true,
     featured: Boolean(raw.featured),
+    newArrival: Boolean(raw.newArrival ?? raw.isNew),
     isNew: Boolean(raw.newArrival ?? raw.isNew) || isRecentProduct(raw.createdAt, 14),
     createdAt: raw.createdAt || null,
     style: raw.style || '',
@@ -199,9 +200,16 @@ export function sortProducts(products, sortKey = 'featured') {
     case 'discount':
       return list.sort((a, b) => getDiscountPercent(b) - getDiscountPercent(a));
     case 'newest':
-      return list.sort((a, b) => Number(b.isNew) - Number(a.isNew));
+      return list.sort((a, b) => (
+        (Number(Boolean(b.newArrival)) - Number(Boolean(a.newArrival))) ||
+        ((new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0)) ||
+        (Number(b.isNew) - Number(a.isNew))
+      ));
     case 'featured':
     default:
-      return list.sort((a, b) => Number(b.featured) - Number(a.featured));
+      return list.sort((a, b) => (
+        (Number(b.featured) - Number(a.featured)) ||
+        ((new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0))
+      ));
   }
 }

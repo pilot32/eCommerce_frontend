@@ -91,7 +91,7 @@ export default function Offers() {
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {coupons.map((coupon) => {
-            const isPercent = coupon.discountType === 'PERCENTAGE';
+            const isPercent = String(coupon.discountType || '').toLowerCase() === 'percentage';
             const headline = isPercent
               ? `${coupon.discountValue}% OFF`
               : `${formatCurrency(coupon.discountValue)} OFF`;

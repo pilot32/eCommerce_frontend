@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, User, Heart, ShoppingBag, ShieldCheck } from 'lucide-react';
+import { ChevronRight, User, Heart, ShoppingBag, ShieldCheck, Tag, Truck } from 'lucide-react';
 import Drawer from '../ui/Drawer';
 import SearchBar from './SearchBar';
 import { PRIMARY_NAV } from '../../constants/brand';
@@ -69,6 +69,12 @@ export default function MobileNav({ open, onClose }) {
           )}
           <Link to={user ? '/profile' : '/login'} onClick={onClose} className="flex items-center gap-3 py-2.5 font-accent text-ink">
             <User size={18} className="text-gold-dark" /> {user ? 'My Account' : 'Login / Register'}
+          </Link>
+          <Link to="/offers" onClick={onClose} className="flex items-center gap-3 py-2.5 font-accent text-ink">
+            <Tag size={18} className="text-gold-dark" /> Offers &amp; Coupons
+          </Link>
+          <Link to="/track-order" onClick={onClose} className="flex items-center gap-3 py-2.5 font-accent text-ink">
+            <Truck size={18} className="text-gold-dark" /> Track Order
           </Link>
           <Link to="/wishlist" onClick={onClose} className="flex items-center gap-3 py-2.5 font-accent text-ink">
             <Heart size={18} className="text-gold-dark" /> Wishlist

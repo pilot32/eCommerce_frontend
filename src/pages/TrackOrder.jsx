@@ -41,7 +41,7 @@ export default function TrackOrder() {
     const cleanContact = contact.trim();
 
     if (cleanOrderNumber.length < 4) {
-      setError('Please enter your Wornora order number (e.g., WRN-2026-1042).');
+      setError('Please enter your Wornora order number (e.g., ORD-20261213-A1B2C3).');
       return;
     }
     if (cleanContact.length < 5) {
@@ -96,7 +96,7 @@ export default function TrackOrder() {
               label="Order Number"
               value={orderNumber}
               onChange={(e) => setOrderNumber(e.target.value)}
-              placeholder="e.g. WRN-2026-000123"
+              placeholder="e.g. ORD-20261213-A1B2C3"
               required
             />
             <Input

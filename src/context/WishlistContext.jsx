@@ -20,16 +20,19 @@ export function WishlistProvider({ children }) {
     if (token || authLoading) return;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setItems(JSON.parse(saved));
+      const parsed = saved ? JSON.parse(saved) : [];
+      setItems(Array.isArray(parsed) ? parsed : []);
     } catch {
       localStorage.removeItem(STORAGE_KEY);
+      setItems([]);
     }
+    setLoading(false);
   }, [token, authLoading]);
 
   useEffect(() => {
-    if (token) return;
+    if (token || authLoading) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items, token]);
+  }, [items, token, authLoading]);
 
   const normalizeWishlistItem = (item) => {
     const product = item.productId && typeof item.productId === 'object'
@@ -63,6 +66,7 @@ export function WishlistProvider({ children }) {
     let active = true;
 
     async function syncAndLoadWishlist() {
+      setLoading(true);
       let guestItems = [];
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -90,7 +94,10 @@ export function WishlistProvider({ children }) {
     }
 
     syncAndLoadWishlist().catch(() => {
-      if (active) setItems([]);
+      if (active) {
+        setItems([]);
+        setLoading(false);
+      }
     });
 
     return () => {

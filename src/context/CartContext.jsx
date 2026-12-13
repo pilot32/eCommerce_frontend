@@ -6,6 +6,7 @@ import { normalizeProduct } from '../utils/product';
 import { getCartItemKey, mergeCartItem } from '../utils/cart';
 
 const CartContext = createContext(null);
+const GUEST_COUPON_KEY = 'wornora_guest_coupon';
 
 const normalizeCartItem = (item) => {
   const product = item.productId && typeof item.productId === 'object'
@@ -43,7 +44,11 @@ export function CartProvider({ children }) {
     } catch { return []; }
   });
   const [summary, setSummary] = useState({ subtotal: 0, discount: 0, shipping: 0, grandTotal: 0 });
-  const [coupon, setCoupon] = useState(null);
+  const [coupon, setCoupon] = useState(() => {
+    if (localStorage.getItem('token')) return null;
+    const savedCode = localStorage.getItem(GUEST_COUPON_KEY);
+    return savedCode ? { code: savedCode, discount: 0, isPreview: true } : null;
+  });
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
 
   useEffect(() => {
@@ -54,7 +59,9 @@ export function CartProvider({ children }) {
       setCart(Array.isArray(saved) ? saved : []);
     } catch { setCart([]); }
     setSummary({ subtotal: 0, discount: 0, shipping: 0, grandTotal: 0 });
-    setCoupon(null);
+    const savedCode = localStorage.getItem(GUEST_COUPON_KEY);
+    setCoupon(savedCode ? { code: savedCode, discount: 0, isPreview: true } : null);
+    setLoading(false);
   }, [token, authLoading]);
 
   useEffect(() => {
@@ -86,6 +93,7 @@ export function CartProvider({ children }) {
     let active = true;
 
     async function syncAndLoadCart() {
+      setLoading(true);
       let guestItems = [];
       try {
         const saved = JSON.parse(localStorage.getItem('cart') || '[]');
@@ -95,6 +103,7 @@ export function CartProvider({ children }) {
       } catch {
         guestItems = [];
       }
+      const savedGuestCoupon = localStorage.getItem(GUEST_COUPON_KEY);
 
       if (guestItems.length > 0) {
         localStorage.removeItem('cart');
@@ -113,6 +122,11 @@ export function CartProvider({ children }) {
         }
       }
 
+      if (savedGuestCoupon) {
+        localStorage.removeItem(GUEST_COUPON_KEY);
+        await cartApi.applyCoupon({ code: savedGuestCoupon }).catch(() => {});
+      }
+
       if (!active) return;
       await refreshCart();
     }
@@ -122,6 +136,7 @@ export function CartProvider({ children }) {
       setCart([]);
       setSummary({ subtotal: 0, discount: 0, shipping: 0, grandTotal: 0 });
       setCoupon(null);
+      setLoading(false);
     });
 
     return () => {
@@ -133,6 +148,16 @@ export function CartProvider({ children }) {
     if (token) {
       const response = await cartApi.add({ productId: product._id, quantity, ...selection });
       return applyBackendCart(response.data);
+    }
+
+    if (product?.stock != null) {
+      const currentProductQty = cart.reduce(
+        (sum, item) => sum + (item._id === product._id ? item.quantity : 0),
+        0
+      );
+      if (currentProductQty + quantity > product.stock) {
+        throw new Error(`Only ${product.stock} item(s) of ${product.name} are in stock`);
+      }
     }
 
     setCart((prev) => mergeCartItem(prev, product, quantity, selection));
@@ -168,8 +193,10 @@ export function CartProvider({ children }) {
       return applyBackendCart(response.data);
     }
 
+    localStorage.removeItem(GUEST_COUPON_KEY);
     setCart([]);
     setCoupon(null);
+    setSummary({ subtotal: 0, discount: 0, shipping: 0, grandTotal: 0 });
   };
 
   const applyCoupon = async (code) => {
@@ -184,6 +211,7 @@ export function CartProvider({ children }) {
         discount: data.discount || 0,
         isPreview: true,
       };
+      localStorage.setItem(GUEST_COUPON_KEY, applied.code);
       setCoupon(applied);
       setSummary((prev) => ({
         ...prev,
@@ -203,6 +231,7 @@ export function CartProvider({ children }) {
 
   const removeCoupon = async () => {
     if (!token) {
+      localStorage.removeItem(GUEST_COUPON_KEY);
       setCoupon(null);
       setSummary((prev) => ({ ...prev, discount: 0, grandTotal: localTotal }));
       return null;
@@ -218,7 +247,13 @@ export function CartProvider({ children }) {
   const cartTotal = token ? summary.subtotal : localTotal;
 
   useEffect(() => {
-    if (token || !coupon?.code || cart.length === 0) return;
+    if (token || authLoading || !coupon?.code) return;
+    if (cart.length === 0) {
+      localStorage.removeItem(GUEST_COUPON_KEY);
+      setCoupon(null);
+      setSummary({ subtotal: 0, discount: 0, shipping: 0, grandTotal: 0 });
+      return;
+    }
     let active = true;
     couponApi
       .validate({ code: coupon.code, subtotal: localTotal })
@@ -226,14 +261,24 @@ export function CartProvider({ children }) {
         if (!active) return;
         const discount = res.data?.discount || 0;
         setCoupon((prev) => (prev ? { ...prev, discount } : prev));
+        setSummary((prev) => ({
+          ...prev,
+          subtotal: localTotal,
+          discount,
+          grandTotal: Math.max(localTotal - discount, 0),
+        }));
       })
       .catch(() => {
-        if (active) setCoupon(null);
+        if (active) {
+          localStorage.removeItem(GUEST_COUPON_KEY);
+          setCoupon(null);
+          setSummary((prev) => ({ ...prev, subtotal: localTotal, discount: 0, grandTotal: localTotal }));
+        }
       });
     return () => {
       active = false;
     };
-  }, [token, localTotal, cart.length, coupon?.code]);
+  }, [token, authLoading, localTotal, cart.length, coupon?.code]);
 
   return (
     <CartContext.Provider

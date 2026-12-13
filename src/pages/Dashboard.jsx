@@ -105,7 +105,7 @@ export default function Dashboard() {
       <section className="bg-white rounded-lg shadow overflow-hidden mb-6">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-semibold text-gray-900">Last 7 Days Revenue &amp; Orders</h2>
-          <span className="text-xs text-gray-500">Confirmed, shipped &amp; delivered orders</span>
+          <span className="text-xs text-gray-500">Delivered orders</span>
         </div>
         {revenueByDay.length ? (
           <div className="p-5 space-y-3">

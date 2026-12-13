@@ -660,7 +660,14 @@ return (
                           <div className="w-10 h-10 bg-gray-200 rounded flex items-center justify-center text-gray-400 text-xs">No img</div>
                         )}
                         <div>
-                          <p className="text-sm font-medium text-gray-900">{product.name}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-medium text-gray-900">{product.name}</p>
+                            {product.newArrival && (
+                              <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-700">
+                                New
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-gray-500 truncate max-w-48">{product.style || product.description}</p>
                           {product.colors?.length > 0 && (
                             <p className="text-xs text-gray-400 truncate max-w-48">Colors: {product.colors.map((color) => color.name).join(', ')}</p>

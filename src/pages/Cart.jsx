@@ -165,7 +165,9 @@ export default function Cart() {
       return;
     }
 
-    const checkoutRequestId = crypto.randomUUID();
+    const checkoutRequestId = typeof crypto?.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     checkoutAttemptRef.current = checkoutRequestId;
     setPlacingOrder(true);
     let pendingRazorpayOrderId = null;

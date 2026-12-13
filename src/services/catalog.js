@@ -30,7 +30,9 @@ const hasActiveFilters = (params = {}) =>
       params.minRating !== undefined ||
       params.categoryId ||
       params.subcategoryId ||
-      params.featured !== undefined
+      params.featured !== undefined ||
+      params.newArrival !== undefined ||
+      params.onSale
   );
 
 export function loadCatalogResult({ force = false, params = {} } = {}) {
@@ -43,7 +45,16 @@ export function loadCatalogResult({ force = false, params = {} } = {}) {
       const raw = res.data?.products || res.data || [];
       const list = Array.isArray(raw) ? raw : [];
       const products = list.map(normalizeProduct).filter(Boolean);
-      const pagination = res.data?.pagination || null;
+      const pagination = res.data?.pagination || (
+        res.data?.total !== undefined
+          ? {
+              page: res.data.page ?? 1,
+              limit: res.data.limit ?? 100,
+              total: res.data.total,
+              totalPages: res.data.totalPages ?? Math.ceil((res.data.total || 0) / (res.data.limit || 100)),
+            }
+          : null
+      );
       return { products, pagination };
     })
     .catch((err) => {

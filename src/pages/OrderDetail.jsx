@@ -344,7 +344,7 @@ export default function OrderDetail() {
                       )}
                     </div>
                     <p className="font-heading text-base text-ink">
-                      {formatCurrency(item.lineTotal || item.unitPrice * item.quantity)}
+                      {formatCurrency(item.totalPrice ?? item.lineTotal ?? item.unitPrice * item.quantity)}
                     </p>
                   </li>
                 );
@@ -424,6 +424,53 @@ export default function OrderDetail() {
               </div>
             </dl>
           </Card>
+
+          {matchingReturn && (
+            <Card className="p-6 text-sm">
+              <p className="font-accent text-xs uppercase tracking-[0.16em] text-ink-mute">
+                Return &amp; Refund Status
+              </p>
+              <dl className="mt-3 space-y-2">
+                <div className="flex justify-between text-ink-soft">
+                  <dt>Request Status</dt>
+                  <dd className="font-medium text-ink">{formatStatus(matchingReturn.status)}</dd>
+                </div>
+                <div className="flex justify-between text-ink-soft">
+                  <dt>Resolution</dt>
+                  <dd className="font-medium text-ink">{formatStatus(matchingReturn.preferredResolution || 'REFUND')}</dd>
+                </div>
+                {matchingReturn.refundStatus && matchingReturn.refundStatus !== 'NOT_APPLICABLE' && (
+                  <>
+                    <div className="flex justify-between text-ink-soft">
+                      <dt>Refund Status</dt>
+                      <dd className="font-medium text-ink">{formatStatus(matchingReturn.refundStatus)}</dd>
+                    </div>
+                    <div className="flex justify-between text-ink-soft">
+                      <dt>Refund Amount</dt>
+                      <dd className="font-medium text-ink">{formatCurrency(matchingReturn.refundAmount || 0)}</dd>
+                    </div>
+                  </>
+                )}
+                {matchingReturn.refundReference && (
+                  <div className="flex justify-between text-ink-soft">
+                    <dt>Refund Reference</dt>
+                    <dd className="font-mono text-xs text-ink">{matchingReturn.refundReference}</dd>
+                  </div>
+                )}
+                {matchingReturn.processedAt && (
+                  <div className="flex justify-between text-ink-soft">
+                    <dt>Processed On</dt>
+                    <dd className="text-ink">{formatDate(matchingReturn.processedAt)}</dd>
+                  </div>
+                )}
+              </dl>
+              {matchingReturn.reason && (
+                <p className="mt-3 border-t border-sand/60 pt-2.5 text-xs text-ink-soft">
+                  Reason: {matchingReturn.reason}
+                </p>
+              )}
+            </Card>
+          )}
 
           {order.shippingAddress && (
             <Card className="p-6 text-sm">

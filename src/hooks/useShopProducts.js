@@ -6,7 +6,7 @@ import { PRODUCTS_PER_PAGE } from '../constants/shop';
 const sortToBackendParams = (sort) => {
   switch (sort) {
     case 'newest':
-      return { sortBy: 'createdAt', sortOrder: 'desc' };
+      return { sortBy: 'newest', sortOrder: 'desc' };
     case 'price-asc':
       return { sortBy: 'price', sortOrder: 'asc' };
     case 'price-desc':
@@ -15,8 +15,9 @@ const sortToBackendParams = (sort) => {
       return { sortBy: 'averageRating', sortOrder: 'desc' };
     case 'discount':
       return { sortBy: 'discount', sortOrder: 'desc' };
+    case 'featured':
     default:
-      return { sortBy: 'createdAt', sortOrder: 'desc' };
+      return { sortBy: 'featured', sortOrder: 'desc' };
   }
 };
 
@@ -25,6 +26,8 @@ const buildBackendParams = (filters, sort, limit, page = 1) => ({
   limit,
   category: filters.category || undefined,
   subcategory: filters.subcategories?.length === 1 ? filters.subcategories[0] : undefined,
+  size: filters.sizes?.length === 1 ? filters.sizes[0] : undefined,
+  onSale: filters.saleOnly || undefined,
   search: filters.search || undefined,
   minPrice: filters.minPrice,
   maxPrice: filters.maxPrice,
@@ -41,11 +44,14 @@ const buildBackendParams = (filters, sort, limit, page = 1) => ({
  */
 export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCTS_PER_PAGE }) {
   const singleSubcategory = filters.subcategories?.length === 1 ? filters.subcategories[0] : undefined;
+  const singleSize = filters.sizes?.length === 1 ? filters.sizes[0] : undefined;
   const baseParams = useMemo(
     () => buildBackendParams(filters, sort, 100, 1),
     [
       filters.category,
       singleSubcategory,
+      singleSize,
+      filters.saleOnly,
       filters.search,
       filters.minPrice,
       filters.maxPrice,
@@ -153,7 +159,7 @@ export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCT
   }, [hasMore, loadingMore, visibleCount, filtered.length, hasMoreServerPages, loadedPage, baseParams, pagination, pageSize]);
 
   const totalCount =
-    pagination?.total && !filters.sizes?.length && !filters.saleOnly
+    pagination?.total != null && (filters.sizes?.length || 0) <= 1 && (filters.subcategories?.length || 0) <= 1
       ? Math.max(pagination.total, filtered.length)
       : filtered.length;
 
