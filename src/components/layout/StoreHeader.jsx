@@ -134,6 +134,11 @@ export default function StoreHeader() {
             <Link to="/shop?filter=sale" aria-current={activeDestination === '/shop?filter=sale' ? 'page' : undefined} className={cn('font-accent text-sm font-medium transition-colors hover:text-gold-dark', activeDestination === '/shop?filter=sale' ? 'text-gold-dark' : 'text-maroon')}>
               Festive Sale
             </Link>
+            {isAdmin && (
+              <Link to="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
+                Admin Panel
+              </Link>
+            )}
           </Container>
         </nav>
       </div>

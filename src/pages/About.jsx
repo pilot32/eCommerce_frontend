@@ -163,12 +163,12 @@ export default function About() {
               </p>
             </div>
             <Button
-              to="/about"
+              to="/shop"
               variant="outline"
               className="mt-6"
               rightIcon={<ArrowRight size={18} />}
             >
-              Meet our makers
+              Explore the collection
             </Button>
           </div>
         </div>

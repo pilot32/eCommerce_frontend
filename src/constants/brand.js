@@ -9,9 +9,9 @@ export const BRAND = {
   description:
     'Handcrafted Indian ethnic women’s fashion — sarees, lehengas, kurtis and jewellery that celebrate your desi heritage.',
   phone: '+91 98765 43210',
-  email: 'care@wornora.in',
+  email: 'care@wornora.com',
   addressLine: '12 Heritage Lane, Jaipur, Rajasthan 302001',
-  year: 2024,
+  year: 2026,
 };
 
 /** Rotating announcement-bar messages. */
@@ -58,23 +58,23 @@ export const USPS = [
 export const FOOTER_LINKS = {
   Shop: [
     { label: 'New Arrivals', to: '/shop?filter=new' },
-    { label: 'Sarees', to: '/shop?category=clothing&subcategory=sarees' },
-    { label: 'Lehengas', to: '/shop?category=clothing&subcategory=lehengas' },
-    { label: 'Jewellery', to: '/shop?category=jewellery' },
+    { label: 'Kurtis', to: '/shop?category=clothing&subcategory=kurtis' },
+    { label: 'Tops', to: '/shop?category=clothing&subcategory=tops' },
+    { label: 'Earrings', to: '/shop?category=jewellery&subcategory=earrings' },
+    { label: 'Rings', to: '/shop?category=jewellery&subcategory=rings' },
     { label: 'Festive Edit', to: '/shop?filter=sale' },
   ],
   'Customer Care': [
     { label: 'Contact Us', to: '/contact' },
-    { label: 'Shipping & Returns', to: '/contact' },
-    { label: 'Track Order', to: '/profile' },
-    { label: 'Size Guide', to: '/contact' },
-    { label: 'FAQs', to: '/contact' },
+    { label: 'Track Order', to: '/profile?tab=orders' },
+    { label: 'Shipping Policy', to: '/shipping-policy' },
+    { label: 'Returns & Exchange', to: '/return-policy' },
+    { label: 'FAQs', to: '/faq' },
   ],
   Company: [
     { label: 'About Wornora', to: '/about' },
-    { label: 'Our Artisans', to: '/about' },
-    { label: 'Sustainability', to: '/about' },
-    { label: 'Careers', to: '/about' },
+    { label: 'Privacy Policy', to: '/privacy-policy' },
+    { label: 'Terms & Conditions', to: '/terms' },
   ],
 };
 
