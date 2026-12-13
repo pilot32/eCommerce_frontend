@@ -572,7 +572,7 @@ return (
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">{getCategoryName(product.categoryId)}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">
-                      {product.discountedPrice != null && product.discountedPrice < product.price ? (
+                      {product.discountedPrice != null && product.discountedPrice > 0 && product.discountedPrice < product.price ? (
                         <>
                           <span className="font-medium">₹{product.discountedPrice}</span>
                           <span className="text-gray-400 line-through ml-2 text-xs">₹{product.price}</span>

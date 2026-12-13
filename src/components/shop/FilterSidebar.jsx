@@ -4,12 +4,11 @@ import { CATEGORIES, SIZES, PRICE_RANGE } from '../../constants/shop';
 import { useDebounce } from '../../hooks/useDebounce';
 import Input from '../ui/Input';
 
-const parsePriceInput = (raw, clampMax = false) => {
+const parsePriceInput = (raw) => {
   if (raw === '' || raw === null || raw === undefined) return undefined;
   const num = Number(raw);
   if (Number.isNaN(num)) return undefined;
-  const clampedMin = Math.max(PRICE_RANGE.min, num);
-  return clampMax ? Math.min(PRICE_RANGE.max, clampedMin) : clampedMin;
+  return Math.max(PRICE_RANGE.min, num);
 };
 
 /**
@@ -20,8 +19,9 @@ const parsePriceInput = (raw, clampMax = false) => {
  * @param {object} props.filters - { category, subcategories[], sizes[], minPrice, maxPrice, inStockOnly, search }
  * @param {(patch: object) => void} props.onChange - merges a partial filter patch
  * @param {() => void} props.onClearAll
+ * @param {number} [props.resetSignal] - increments when all filters are cleared
  */
-export default function FilterSidebar({ filters, onChange, onClearAll, className }) {
+export default function FilterSidebar({ filters, onChange, onClearAll, resetSignal = 0, className }) {
   const inStockId = useId();
   const minId = useId();
   const maxId = useId();
@@ -67,8 +67,14 @@ export default function FilterSidebar({ filters, onChange, onClearAll, className
     setMaxDraft(filters.maxPrice != null ? String(filters.maxPrice) : '');
   }, [filters.maxPrice]);
 
-  const parsedMin = parsePriceInput(minDraft, false);
-  const parsedMax = parsePriceInput(maxDraft, true);
+  useEffect(() => {
+    if (!resetSignal) return;
+    setMinDraft('');
+    setMaxDraft('');
+  }, [resetSignal]);
+
+  const parsedMin = parsePriceInput(minDraft);
+  const parsedMax = parsePriceInput(maxDraft);
   const hasInvalidPriceRange =
     parsedMin !== undefined && parsedMax !== undefined && parsedMin > parsedMax;
 
@@ -199,7 +205,6 @@ export default function FilterSidebar({ filters, onChange, onClearAll, className
             label="Max"
             type="number"
             min={PRICE_RANGE.min}
-            max={PRICE_RANGE.max}
             step={PRICE_RANGE.step}
             placeholder={`${PRICE_RANGE.max}`}
             value={maxDraft}

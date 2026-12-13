@@ -20,6 +20,7 @@ export default function MobileFilterSheet({
   filters,
   onChange,
   onClearAll,
+  resetSignal = 0,
   resultCount,
 }) {
   return (
@@ -35,7 +36,7 @@ export default function MobileFilterSheet({
       }
     >
       <div className="px-5 py-6">
-        <FilterSidebar filters={filters} onChange={onChange} onClearAll={onClearAll} />
+        <FilterSidebar filters={filters} onChange={onChange} onClearAll={onClearAll} resetSignal={resetSignal} />
       </div>
     </Drawer>
   );
