@@ -47,6 +47,14 @@ const getCareInstructions = (raw) => (
   ''
 );
 
+const isRecentProduct = (createdAt, days = 14) => {
+  if (!createdAt) return false;
+  const timestamp = new Date(createdAt).getTime();
+  if (Number.isNaN(timestamp)) return false;
+  const ageMs = Date.now() - timestamp;
+  return ageMs >= 0 && ageMs <= days * 24 * 60 * 60 * 1000;
+};
+
 /**
  * Normalise a raw API product (or partial sample) into the storefront shape,
  * filling sensible defaults so the UI never has to null-check.
@@ -113,8 +121,10 @@ export function normalizeProduct(raw) {
           .map((color) => ({ name: color.name, hex: color.hex || '' }))
       : [],
     stock: raw.stock ?? 12,
+    isActive: raw.isActive !== undefined ? Boolean(raw.isActive) : true,
     featured: Boolean(raw.featured),
-    isNew: Boolean(raw.isNew),
+    isNew: Boolean(raw.newArrival ?? raw.isNew) || isRecentProduct(raw.createdAt, 14),
+    createdAt: raw.createdAt || null,
     style: raw.style || '',
     material: raw.material || '',
     careInstructions: getCareInstructions(raw),

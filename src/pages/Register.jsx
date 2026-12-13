@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, Navigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { User, Mail, KeyRound, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -19,6 +19,8 @@ export default function Register() {
   const { token, user, loading: authLoading, requestOtp, verifyOtp, isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const requestedFrom = location.state?.from;
 
   const [step, setStep] = useState('details'); // 'details' | 'otp'
   const [name, setName] = useState('');
@@ -41,7 +43,13 @@ export default function Register() {
 
   // Already signed in -> nothing to register.
   if (token && user) {
-    return <Navigate to={isAdmin ? '/admin' : '/'} replace />;
+    const safeRedirect =
+      requestedFrom && (!requestedFrom.startsWith('/admin') || isAdmin)
+        ? requestedFrom
+        : isAdmin
+          ? '/admin'
+          : '/';
+    return <Navigate to={safeRedirect} replace />;
   }
 
   const validateDetails = () => {
@@ -95,7 +103,14 @@ export default function Register() {
       const data = await verifyOtp(email.trim(), sanitizedCode);
       addToast('Account verified! Welcome to Wornora.', 'success');
       const role = data?.user?.role || JSON.parse(localStorage.getItem('user') || '{}').role;
-      navigate(role === 'ADMIN' ? '/admin' : '/');
+      const isNextAdmin = role === 'ADMIN';
+      const destination =
+        requestedFrom && (!requestedFrom.startsWith('/admin') || isNextAdmin)
+          ? requestedFrom
+          : isNextAdmin
+            ? '/admin'
+            : '/';
+      navigate(destination, { replace: true });
     } catch (err) {
       const msg =
         err?.response?.data?.message || 'Verification failed. Please check your code.';
@@ -263,6 +278,7 @@ export default function Register() {
               Already have an account?{' '}
               <Link
                 to="/login"
+                state={requestedFrom ? { from: requestedFrom } : undefined}
                 className="font-accent font-semibold text-gold-dark transition-colors hover:text-gold"
               >
                 Sign in

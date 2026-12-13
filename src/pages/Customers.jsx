@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
 import { useToast } from '../context/ToastContext';
 import { formatCurrency, formatDate } from '../utils/format';
 
 export default function Customers() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [customers, setCustomers] = useState([]);
   const [pagination, setPagination] = useState(null);
@@ -310,13 +312,18 @@ export default function Customers() {
                   {selected.orders?.length ? (
                     <div className="divide-y divide-gray-100 rounded border border-gray-200">
                       {selected.orders.map((order) => (
-                        <div key={order._id} className="flex items-center justify-between p-3 text-xs">
+                        <button
+                          key={order._id}
+                          type="button"
+                          onClick={() => navigate(`/admin/orders/${order._id}`)}
+                          className="flex w-full items-center justify-between p-3 text-left text-xs hover:bg-gray-50"
+                        >
                           <div>
-                            <p className="font-medium text-gray-900">{order.orderNumber}</p>
+                            <p className="font-medium text-blue-600 hover:underline">{order.orderNumber}</p>
                             <p className="text-gray-500">{formatDate(order.createdAt)} · {order.orderStatus}</p>
                           </div>
                           <p className="font-semibold text-gray-900">{formatCurrency(order.grandTotal)}</p>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   ) : (

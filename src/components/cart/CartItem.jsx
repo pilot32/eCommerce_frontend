@@ -21,6 +21,8 @@ export default function CartItem({ item }) {
 
   const productLink = `/product/${item._id}`;
   const lineTotal = getEffectivePrice(item) * item.quantity;
+  const isUnavailable = item.isActive === false || item.stock === 0;
+  const maxQty = item.stock > 0 ? Math.min(item.stock, 10) : 1;
 
   const variant = [
     item.selectedSize && `Size: ${item.selectedSize}`,
@@ -66,7 +68,17 @@ export default function CartItem({ item }) {
                 <p className="mt-0.5 font-accent text-sm text-ink-soft">{variant}</p>
               )}
               {item.sizes?.length > 0 && !item.selectedSize && (
-                <p className="mt-0.5 text-sm text-ink-soft">Size not selected — remove this item and choose a size.</p>
+                <p className="mt-0.5 text-sm text-maroon">Size not selected — remove this item and choose a size.</p>
+              )}
+              {isUnavailable && (
+                <p className="mt-0.5 text-sm font-medium text-maroon">
+                  {item.isActive === false ? 'This piece is no longer available — remove it to continue.' : 'Currently out of stock — remove this item to continue.'}
+                </p>
+              )}
+              {item.stock > 0 && item.quantity > item.stock && (
+                <p className="mt-0.5 text-sm font-medium text-maroon">
+                  Only {item.stock} left in stock — reduce quantity to continue.
+                </p>
               )}
               <div className="mt-1.5">
                 <PriceTag product={item} size="sm" />
@@ -92,7 +104,7 @@ export default function CartItem({ item }) {
               onChange={(q) => updateQuantity(item._id, q, item).catch((err) => {
                 addToast(err.response?.data?.message || 'Could not update quantity', 'error');
               })}
-              max={10}
+              max={maxQty}
               size="sm"
             />
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, Pencil, Star, Trash2 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { formatCurrency, formatDate } from '../../utils/format';
@@ -78,6 +78,7 @@ export default function ProductTabs({
 }) {
   const { token, user } = useAuth();
   const { addToast } = useToast();
+  const location = useLocation();
   const [internalTab, setInternalTab] = useState('description');
   const active = controlledTab ?? internalTab;
   const setActive = onTabChange ?? setInternalTab;
@@ -305,7 +306,7 @@ export default function ProductTabs({
               </div>
               {!token ? (
                 <p className="text-sm text-ink-soft">
-                  <Link to="/login" className="font-accent font-semibold text-gold-dark underline">
+                  <Link to="/login" state={{ from: `${location.pathname}${location.search}` }} className="font-accent font-semibold text-gold-dark underline">
                     Sign in
                   </Link>{' '}
                   after receiving your order to leave a verified review.

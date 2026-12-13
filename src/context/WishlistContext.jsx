@@ -60,7 +60,42 @@ export function WishlistProvider({ children }) {
 
   useEffect(() => {
     if (!token || authLoading) return;
-    refreshWishlist().catch(() => setItems([]));
+    let active = true;
+
+    async function syncAndLoadWishlist() {
+      let guestItems = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (Array.isArray(saved) && saved.length > 0) {
+          guestItems = saved;
+        }
+      } catch {
+        guestItems = [];
+      }
+
+      if (guestItems.length > 0) {
+        localStorage.removeItem(STORAGE_KEY);
+        for (const item of guestItems) {
+          if (!item?._id) continue;
+          try {
+            await wishlistApi.add({ productId: item._id });
+          } catch {
+            // Skip unavailable items without interrupting sync.
+          }
+        }
+      }
+
+      if (!active) return;
+      await refreshWishlist();
+    }
+
+    syncAndLoadWishlist().catch(() => {
+      if (active) setItems([]);
+    });
+
+    return () => {
+      active = false;
+    };
   }, [token, authLoading]);
 
   const isWishlisted = (productId) => items.some((item) => item._id === productId);

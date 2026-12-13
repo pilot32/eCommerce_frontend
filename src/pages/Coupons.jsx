@@ -33,6 +33,8 @@ export default function Coupons() {
   const [error, setError] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const fetchCoupons = async () => {
     try {
@@ -68,7 +70,9 @@ export default function Coupons() {
       ...form,
       discountValue: Number(form.discountValue),
       minimumCartValue: form.minimumCartValue !== '' && form.minimumCartValue !== null && form.minimumCartValue !== undefined ? Number(form.minimumCartValue) : 0,
-      maximumDiscountAmount: form.maximumDiscountAmount !== '' && form.maximumDiscountAmount !== null ? Number(form.maximumDiscountAmount) : null,
+      maximumDiscountAmount: form.discountType === 'percentage' && form.maximumDiscountAmount !== '' && form.maximumDiscountAmount !== null
+        ? Number(form.maximumDiscountAmount)
+        : null,
       usageLimit: form.usageLimit !== '' && form.usageLimit !== null ? Number(form.usageLimit) : null,
       perUserLimit: form.perUserLimit ? Number(form.perUserLimit) : 1,
       startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
@@ -138,6 +142,23 @@ export default function Coupons() {
     }
   };
 
+  const now = new Date();
+  const filteredCoupons = coupons.filter((coupon) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q
+      || String(coupon.code || '').toLowerCase().includes(q)
+      || String(coupon.description || '').toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+
+    const isExpired = Boolean(coupon.expiryDate && new Date(coupon.expiryDate) < now);
+    const isScheduled = Boolean(coupon.startDate && new Date(coupon.startDate) > now);
+    if (statusFilter === 'active') return Boolean(coupon.isActive) && !isExpired && !isScheduled;
+    if (statusFilter === 'inactive') return !coupon.isActive;
+    if (statusFilter === 'expired') return isExpired;
+    if (statusFilter === 'scheduled') return isScheduled;
+    return true;
+  });
+
   if (loading) {
     return <p className="text-gray-500">Loading coupons...</p>;
   }
@@ -175,18 +196,18 @@ export default function Coupons() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Discount Type *</label>
-                <select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value, maximumDiscountAmount: e.target.value === 'fixed' ? '' : form.maximumDiscountAmount })} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="percentage">Percentage</option>
                   <option value="fixed">Fixed</option>
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Discount Value *</label>
-                <input type="number" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })} required min="1" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })} required min="1" max={form.discountType === 'percentage' ? 100 : undefined} step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Max Discount Amount</label>
-                <input type="number" value={form.maximumDiscountAmount} onChange={(e) => setForm({ ...form, maximumDiscountAmount: e.target.value })} min="0" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.maximumDiscountAmount} onChange={(e) => setForm({ ...form, maximumDiscountAmount: e.target.value })} disabled={form.discountType === 'fixed'} placeholder={form.discountType === 'fixed' ? 'Not applicable for fixed' : 'Optional cap'} min="0" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Minimum Cart Value</label>
@@ -225,6 +246,36 @@ export default function Coupons() {
         </div>
       )}
 
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-white p-4 shadow">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by code or description"
+          className="min-w-[220px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="all">All Statuses</option>
+          <option value="active">Active Now</option>
+          <option value="inactive">Inactive</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="expired">Expired</option>
+        </select>
+        {(search || statusFilter !== 'all') && (
+          <button
+            type="button"
+            onClick={() => { setSearch(''); setStatusFilter('all'); }}
+            className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full">
@@ -232,18 +283,18 @@ export default function Coupons() {
               <tr>
                 <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Code</th>
                 <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Discount</th>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Limits</th>
+                <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Limits &amp; Schedule</th>
                 <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Status</th>
                 <th className="text-right px-6 py-3 text-xs font-medium text-gray-500 uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {coupons.length === 0 ? (
+              {filteredCoupons.length === 0 ? (
                 <tr>
                   <td colSpan="5" className="text-center py-8 text-gray-500">No coupons found</td>
                 </tr>
               ) : (
-                coupons.map((coupon) => (
+                filteredCoupons.map((coupon) => (
                   <tr key={coupon._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <div className="font-medium text-gray-900">{coupon.code}</div>
@@ -254,10 +305,18 @@ export default function Coupons() {
                       {coupon.maximumDiscountAmount != null && (
                         <span className="text-gray-500 text-xs block">Max: ₹{coupon.maximumDiscountAmount}</span>
                       )}
+                      {coupon.minimumCartValue > 0 && (
+                        <span className="text-gray-500 text-xs block">Min cart: ₹{coupon.minimumCartValue}</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">
                       <div>Used: {coupon.usedCount || 0} {coupon.usageLimit ? `/ ${coupon.usageLimit}` : ''}</div>
                       <div>Per User: {coupon.perUserLimit}</div>
+                      {coupon.startDate && (
+                        <div className="text-xs text-gray-400">
+                          Starts: {new Date(coupon.startDate).toLocaleDateString('en-IN')}
+                        </div>
+                      )}
                       {coupon.expiryDate && (
                         <div className="text-xs text-gray-400">
                           Expires: {new Date(coupon.expiryDate).toLocaleDateString('en-IN')}

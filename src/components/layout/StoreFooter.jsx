@@ -34,10 +34,22 @@ export default function StoreFooter() {
               <MapPin size={15} className="shrink-0 text-gold" /> {BRAND.addressLine}
             </li>
             <li className="flex items-center gap-2">
-              <Phone size={15} className="shrink-0 text-gold" /> {BRAND.phone}
+              <Phone size={15} className="shrink-0 text-gold" />
+              <a
+                href={`tel:${BRAND.phone.replace(/\s+/g, '')}`}
+                className="transition-colors hover:text-gold"
+              >
+                {BRAND.phone}
+              </a>
             </li>
             <li className="flex items-center gap-2">
-              <Mail size={15} className="shrink-0 text-gold" /> {BRAND.email}
+              <Mail size={15} className="shrink-0 text-gold" />
+              <a
+                href={`mailto:${BRAND.email}`}
+                className="transition-colors hover:text-gold"
+              >
+                {BRAND.email}
+              </a>
             </li>
           </ul>
         </div>
@@ -70,7 +82,7 @@ export default function StoreFooter() {
                 key={social.label}
                 href={social.href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label={social.label}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-cream transition-colors hover:bg-gold hover:text-ink"
               >

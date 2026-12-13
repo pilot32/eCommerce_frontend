@@ -123,7 +123,19 @@ export default function Cart() {
 
     if (!token) {
       addToast('Please sign in to place your order', 'error');
-      navigate('/login');
+      navigate('/login', { state: { from: '/cart' } });
+      return;
+    }
+
+    const invalidItem = cart.find(
+      (item) =>
+        item.isActive === false ||
+        item.stock === 0 ||
+        (item.stock != null && item.quantity > item.stock) ||
+        (item.sizes?.length > 0 && !item.selectedSize)
+    );
+    if (invalidItem) {
+      addToast(`Please resolve the availability or size issue for ${invalidItem.name} before checkout`, 'error');
       return;
     }
 
@@ -136,6 +148,7 @@ export default function Cart() {
     const checkoutRequestId = crypto.randomUUID();
     checkoutAttemptRef.current = checkoutRequestId;
     setPlacingOrder(true);
+    let pendingRazorpayOrderId = null;
     try {
       let order;
 
@@ -155,6 +168,7 @@ export default function Cart() {
           checkoutRequestId,
         );
         const paymentOrder = paymentOrderResponse.data;
+        pendingRazorpayOrderId = paymentOrder.orderId;
         const paymentResult = await openRazorpayCheckout({
           key: paymentOrder.keyId,
           amount: paymentOrder.amount,
@@ -182,6 +196,12 @@ export default function Cart() {
       addToast(`Order ${order.orderNumber || ''} placed successfully`, 'success');
       navigate('/profile?tab=orders');
     } catch (err) {
+      if (err?.isRazorpayAborted && pendingRazorpayOrderId) {
+        await paymentApi.cancelRazorpayOrder({
+          orderId: pendingRazorpayOrderId,
+          reason: err.message,
+        }).catch(() => {});
+      }
       addToast(err.response?.data?.message || err.message || 'Could not place order', 'error');
     } finally {
       checkoutAttemptRef.current = null;

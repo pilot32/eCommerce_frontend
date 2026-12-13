@@ -11,7 +11,7 @@ const emptyForm = {
   price: '', discountedPrice: '', stock: '', images: [],
   style: '', material: '', colors: [], sizes: '', tags: '', careInstructions: '',
   shippingDimensions: { weightKg: '', lengthCm: '', widthCm: '', heightCm: '' },
-  isActive: true, featured: false,
+  isActive: true, featured: false, newArrival: false,
 };
 
 const toCsv = (value) => Array.isArray(value) ? value.join(', ') : value || '';
@@ -41,15 +41,30 @@ export default function Products() {
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
   const [form, setForm] = useState(emptyForm);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [filterCategory, setFilterCategory] = useState('');
+  const [filterActive, setFilterActive] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   //file uploading state and function
   const [uploading,setUploading]=useState(false);
   const fileInputRef = useRef(null);
 
-  const fetchProducts = async () => {
+  const fetchProducts = async (nextPage = page, nextSearch = appliedSearch, nextCategory = filterCategory, nextActive = filterActive) => {
+    setLoading(true);
     try {
-      const res = await productApi.getAll({ limit: 100 });
+      const params = {
+        page: nextPage,
+        limit: 20,
+        ...(nextSearch ? { search: nextSearch } : {}),
+        ...(nextCategory ? { categoryId: nextCategory } : {}),
+        ...(nextActive !== '' ? { isActive: nextActive } : {}),
+      };
+      const res = await productApi.getAll(params);
       const data = res.data.products || res.data || [];
       setProducts(Array.isArray(data) ? data : []);
+      setPagination(res.data.pagination || null);
     } catch (err) {
       setError('Failed to fetch products');
       addToast('Failed to fetch products', 'error');
@@ -80,9 +95,12 @@ export default function Products() {
   };
 
   useEffect(() => {
-    fetchProducts();
     fetchCategories();
   }, []);
+
+  useEffect(() => {
+    fetchProducts(page, appliedSearch, filterCategory, filterActive);
+  }, [page, appliedSearch, filterCategory, filterActive]);
 
   const resetForm = () => {
     setForm(emptyForm);
@@ -291,7 +309,7 @@ const uploadFiles = async (files) => {
         widthCm: product.shippingDimensions?.widthCm ?? '',
         heightCm: product.shippingDimensions?.heightCm ?? '',
       },
-      isActive: product.isActive ?? true, featured: product.featured || false,
+      isActive: product.isActive ?? true, featured: product.featured || false, newArrival: Boolean(product.newArrival),
     });
     setEditingId(product._id);
     setShowForm(true);
@@ -385,7 +403,7 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Price *</label>
-                <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required min="0" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required min="0.01" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Discounted Price</label>
@@ -531,6 +549,10 @@ return (
                   <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} className="w-4 h-4 text-blue-600 rounded" />
                   <span className="text-sm font-medium text-gray-700">Featured</span>
                 </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={form.newArrival} onChange={(e) => setForm({ ...form, newArrival: e.target.checked })} className="w-4 h-4 text-blue-600 rounded" />
+                  <span className="text-sm font-medium text-gray-700">New Arrival</span>
+                </label>
               </div>
             </div>
             <div className="flex gap-3">
@@ -544,6 +566,66 @@ return (
           </form>
         </div>
       )}
+
+      {/* Filters */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const trimmed = search.trim();
+          if (trimmed === appliedSearch && page === 1) {
+            fetchProducts(1, trimmed, filterCategory, filterActive);
+            return;
+          }
+          setPage(1);
+          setAppliedSearch(trimmed);
+        }}
+        className="mb-6 grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow md:grid-cols-4"
+      >
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, style, material, tags"
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <select
+          value={filterCategory}
+          onChange={(e) => { setPage(1); setFilterCategory(e.target.value); }}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">All Categories</option>
+          {categories.map((cat) => (
+            <option key={cat._id} value={cat._id}>{cat.name}</option>
+          ))}
+        </select>
+        <select
+          value={filterActive}
+          onChange={(e) => { setPage(1); setFilterActive(e.target.value); }}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">All Statuses</option>
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+        <div className="flex gap-2">
+          <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+            Search
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setAppliedSearch('');
+              setFilterCategory('');
+              setFilterActive('');
+              setPage(1);
+            }}
+            className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
+          >
+            Reset
+          </button>
+        </div>
+      </form>
 
       {/* Products Table */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -653,6 +735,32 @@ return (
           </table>
         </div>
       </div>
+
+      {pagination && pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+          <span>
+            Page {pagination.currentPage} of {pagination.totalPages} ({pagination.totalItems} products)
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!pagination.hasPrevPage}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={!pagination.hasNextPage}
+              onClick={() => setPage((p) => p + 1)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 

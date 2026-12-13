@@ -311,6 +311,7 @@ export default function Login() {
               New to Wornora?{' '}
               <Link
                 to="/register"
+                state={requestedFrom ? { from: requestedFrom } : undefined}
                 className="font-accent font-semibold text-gold-dark transition-colors hover:text-gold"
               >
                 Create an account

@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { formatCurrency, formatDate } from '../utils/format';
 
 const ORDER_STATUSES = [
+  'PENDING',
   'PLACED',
   'CONFIRMED',
   'SHIPPED',
@@ -17,6 +18,7 @@ const ORDER_STATUSES = [
 const PAYMENT_STATUSES = ['PENDING', 'PAID', 'COMPLETED', 'FAILED', 'REFUNDED'];
 
 const STATUS_TRANSITIONS = {
+  PENDING: ['CANCELLED'],
   PLACED: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['SHIPPED', 'CANCELLED'],
   SHIPPED: ['OUT_FOR_DELIVERY', 'DELIVERED'],

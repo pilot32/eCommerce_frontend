@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { formatCurrency, formatDate } from '../utils/format';
 
 const ORDER_STATUSES = [
+  'PENDING',
   'PLACED',
   'CONFIRMED',
   'SHIPPED',
@@ -15,6 +16,7 @@ const ORDER_STATUSES = [
 ];
 
 const STATUS_TRANSITIONS = {
+  PENDING: ['CANCELLED'],
   PLACED: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['SHIPPED', 'CANCELLED'],
   SHIPPED: ['OUT_FOR_DELIVERY', 'DELIVERED'],
@@ -226,7 +228,13 @@ export default function AdminOrderDetail() {
           <InfoCard title="Payment Summary">
             <DetailRow label="Subtotal" value={formatCurrency(order.subTotal)} />
             <DetailRow label="Discount" value={formatCurrency(order.discountAmount)} />
-            <DetailRow label="Delivery" value={formatCurrency(order.deliveryCharges)} />
+            {shippingQuote.shippingFee != null && (
+              <DetailRow label="Shipping Fee" value={formatCurrency(shippingQuote.shippingFee)} />
+            )}
+            {shippingQuote.codFee > 0 && (
+              <DetailRow label="COD Fee" value={formatCurrency(shippingQuote.codFee)} />
+            )}
+            <DetailRow label="Delivery Total" value={formatCurrency(order.deliveryCharges)} />
             <DetailRow label="Tax" value={formatCurrency(order.tax)} />
             <DetailRow label="Grand Total" value={formatCurrency(order.grandTotal)} />
             <DetailRow label="Payment Method" value={payment.method} />
@@ -251,7 +259,16 @@ export default function AdminOrderDetail() {
           <InfoCard title="Coupon">
             <DetailRow label="Code" value={coupon.code} />
             <DetailRow label="Type" value={coupon.discountType} />
-            <DetailRow label="Value" value={coupon.discountValue != null ? coupon.discountValue : '-'} />
+            <DetailRow
+              label="Value"
+              value={
+                coupon.discountValue != null
+                  ? coupon.discountType === 'percentage'
+                    ? `${coupon.discountValue}%`
+                    : formatCurrency(coupon.discountValue)
+                  : '-'
+              }
+            />
           </InfoCard>
 
           <InfoCard title="Admin Controls">

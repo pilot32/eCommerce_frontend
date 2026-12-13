@@ -13,7 +13,6 @@ import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useToast } from '../context/ToastContext';
 import { orderApi } from '../services/orderApi';
-import { SAMPLE_USER } from '../constants/sampleData';
 import { pluralize } from '../utils/format';
 import { cn } from '../utils/cn';
 
@@ -43,7 +42,7 @@ export default function Profile() {
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
 
-  const displayUser = user || SAMPLE_USER;
+  const displayUser = user;
 
   useEffect(() => {
     const requestedTab = searchParams.get('tab');
@@ -90,7 +89,7 @@ export default function Profile() {
           My Account
         </p>
         <h1 className="mt-2 font-heading text-3xl text-ink sm:text-4xl">
-          Hello, {displayUser.name?.split(' ')[0] || 'there'}
+          Hello, {displayUser?.name?.split(' ')[0] || 'there'}
         </h1>
       </header>
 

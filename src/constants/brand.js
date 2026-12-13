@@ -57,6 +57,7 @@ export const USPS = [
 /** Footer link columns. */
 export const FOOTER_LINKS = {
   Shop: [
+    { label: 'All Products', to: '/shop' },
     { label: 'New Arrivals', to: '/shop?filter=new' },
     { label: 'Kurtis', to: '/shop?category=clothing&subcategory=kurtis' },
     { label: 'Tops', to: '/shop?category=clothing&subcategory=tops' },

@@ -35,7 +35,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
   const sizes = product.sizes || [];
   const isJewellery = product.category === 'jewellery';
   const inStock = isInStock(product);
-  const maxQty = Math.min(product.stock || 10, 10) || 10;
+  const maxQty = product.stock > 0 ? Math.min(product.stock, 10) : 1;
 
   const [selectedColor, setSelectedColor] = useState(colors[0]?.name || '');
   // Jewellery is one-size, so pre-select it; clothing must be chosen explicitly.
@@ -158,8 +158,8 @@ export default function ProductInfo({ product, onViewReviews, className }) {
                     )}
                   >
                     <span
-                      className="h-7 w-7 rounded-full border border-ink/10"
-                      style={{ backgroundColor: color.hex }}
+                      className="h-7 w-7 rounded-full border border-ink/15"
+                      style={{ backgroundColor: color.hex || '#d8cfc2' }}
                     />
                     {isSelected && (
                       <Check

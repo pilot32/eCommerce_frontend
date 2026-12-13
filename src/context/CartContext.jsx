@@ -82,11 +82,50 @@ export function CartProvider({ children }) {
 
   useEffect(() => {
     if (!token || authLoading) return;
-    refreshCart().catch(() => {
+    let active = true;
+
+    async function syncAndLoadCart() {
+      let guestItems = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem('cart') || '[]');
+        if (Array.isArray(saved) && saved.length > 0) {
+          guestItems = saved;
+        }
+      } catch {
+        guestItems = [];
+      }
+
+      if (guestItems.length > 0) {
+        localStorage.removeItem('cart');
+        for (const item of guestItems) {
+          if (!item?._id) continue;
+          try {
+            await cartApi.add({
+              productId: item._id,
+              quantity: item.quantity || 1,
+              selectedSize: item.selectedSize || '',
+              selectedColor: item.selectedColor || '',
+            });
+          } catch {
+            // Skip invalid/out-of-stock guest items rather than blocking cart load.
+          }
+        }
+      }
+
+      if (!active) return;
+      await refreshCart();
+    }
+
+    syncAndLoadCart().catch(() => {
+      if (!active) return;
       setCart([]);
       setSummary({ subtotal: 0, discount: 0, shipping: 0, grandTotal: 0 });
       setCoupon(null);
     });
+
+    return () => {
+      active = false;
+    };
   }, [token, authLoading]);
 
   const addToCart = async (product, quantity = 1, selection = {}) => {

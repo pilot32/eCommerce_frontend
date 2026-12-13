@@ -3,6 +3,7 @@ import Card from '../ui/Card';
 import Button from '../ui/Button';
 import CouponInput from './CouponInput';
 import { formatCurrency } from '../../utils/format';
+import { FREE_DELIVERY_THRESHOLD } from '../../constants/sampleData';
 
 /**
  * Sticky order summary card — totals breakdown, coupon entry,
@@ -23,8 +24,12 @@ export default function OrderSummary({
   checkoutDisabled = false,
 }) {
   const discount = coupon?.discount || 0;
-  const subtotalAfterDiscount = subtotal - discount;
+  const subtotalAfterDiscount = Math.max(subtotal - discount, 0);
   const deliveryFee = shippingQuote?.deliveryCharge;
+  const shippingFee = shippingQuote?.recommendedCourier?.shippingFee;
+  const codFee = shippingQuote?.recommendedCourier?.codFee || 0;
+  const freeShippingThreshold = shippingQuote?.freeShippingThreshold || FREE_DELIVERY_THRESHOLD;
+  const remainingForFreeShipping = Math.max(freeShippingThreshold - subtotalAfterDiscount, 0);
   const grandTotal = subtotalAfterDiscount + (deliveryFee || 0);
 
   return (
@@ -47,20 +52,39 @@ export default function OrderSummary({
         )}
 
         <div className="flex items-center justify-between">
-          <dt className="text-ink-soft">Delivery Fee</dt>
+          <dt className="text-ink-soft">
+            {codFee > 0 ? 'Shipping Fee' : 'Delivery Fee'}
+          </dt>
           <dd className="font-semibold">
             {shippingLoading ? (
               <span className="text-ink-soft">Calculating...</span>
             ) : deliveryFee === undefined ? (
               <span className="text-ink-soft">Enter delivery address</span>
-            ) : deliveryFee === 0 ? (
+            ) : (shippingFee ?? deliveryFee) === 0 ? (
               <span className="text-teal">FREE</span>
             ) : (
-              <span className="text-ink">{formatCurrency(deliveryFee)}</span>
+              <span className="text-ink">{formatCurrency(shippingFee ?? deliveryFee)}</span>
             )}
           </dd>
         </div>
+
+        {codFee > 0 && (
+          <div className="flex items-center justify-between">
+            <dt className="text-ink-soft">Cash on Delivery Fee</dt>
+            <dd className="font-semibold text-ink">{formatCurrency(codFee)}</dd>
+          </div>
+        )}
       </dl>
+
+      {remainingForFreeShipping > 0 ? (
+        <p className="mt-3 rounded-input bg-gold-glow px-3 py-2 text-xs text-ink-soft">
+          Add <span className="font-semibold text-ink">{formatCurrency(remainingForFreeShipping)}</span> more to unlock free standard shipping.
+        </p>
+      ) : (
+        <p className="mt-3 rounded-input bg-teal/10 px-3 py-2 text-xs font-medium text-teal">
+          Free standard shipping unlocked on this order{paymentMethod === 'COD' ? ' (COD fee applies for Cash on Delivery).' : '.'}
+        </p>
+      )}
 
       {shippingQuote?.isEstimated && (
         <p className="mt-3 rounded-input bg-gold-glow px-3 py-2 text-xs text-ink-soft">
