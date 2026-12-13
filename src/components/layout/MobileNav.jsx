@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
  * Left slide-in navigation for mobile/tablet.
  */
 export default function MobileNav({ open, onClose }) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   return (
     <Drawer open={open} onClose={onClose} side="left" title="Menu">
@@ -64,6 +64,11 @@ export default function MobileNav({ open, onClose }) {
           <Link to={user ? '/profile' : '/login'} onClick={onClose} className="flex items-center gap-3 py-2.5 font-accent text-ink">
             <User size={18} className="text-gold-dark" /> {user ? 'My Account' : 'Login / Register'}
           </Link>
+          {isAdmin && (
+            <Link to="/admin" onClick={onClose} className="flex items-center gap-3 py-2.5 font-accent text-gold-dark">
+              <User size={18} className="text-gold-dark" /> Admin Panel
+            </Link>
+          )}
           <Link to="/wishlist" onClick={onClose} className="flex items-center gap-3 py-2.5 font-accent text-ink">
             <Heart size={18} className="text-gold-dark" /> Wishlist
           </Link>

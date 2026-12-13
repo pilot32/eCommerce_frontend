@@ -39,7 +39,7 @@ export default function StoreHeader() {
   const [scrolled, setScrolled] = useState(false);
   const { cartCount } = useCart();
   const { wishlistCount } = useWishlist();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -129,6 +129,11 @@ export default function StoreHeader() {
             <Link to="/shop?filter=sale" aria-current={activeDestination === '/shop?filter=sale' ? 'page' : undefined} className={cn('font-accent text-sm font-medium transition-colors hover:text-gold-dark', activeDestination === '/shop?filter=sale' ? 'text-gold-dark' : 'text-maroon')}>
               Festive Sale
             </Link>
+            {isAdmin && (
+              <Link to="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
+                Admin Panel
+              </Link>
+            )}
           </Container>
         </nav>
       </div>

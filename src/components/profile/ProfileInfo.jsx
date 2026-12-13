@@ -19,8 +19,7 @@ function initialsOf(name) {
 }
 
 /**
- * Profile summary card with an "Edit Profile" modal.
- * Editing is local-only (no backend) — Save toasts success and closes.
+ * Profile summary card with an "Edit Profile" modal backed by PATCH /api/auth/profile.
  */
 export default function ProfileInfo({ user }) {
   const { addToast } = useToast();
