@@ -38,7 +38,7 @@ export default function ProductCard({ product, className }) {
   const handleAdd = async (e) => {
     e.preventDefault();
     if (!inStock) return;
-    if (needsSizeSelection) {
+    if (needsSizeSelection || product.variants?.length) {
       navigate(`/product/${product._id}`);
       return;
     }
@@ -62,7 +62,7 @@ export default function ProductCard({ product, className }) {
         <Link to={`/product/${product._id}`} className="block h-full" aria-label={`View ${product.name}`}>
           <SmartImage
             src={product.images?.[0]}
-            alt={product.name}
+            alt={product.imageAlt || product.name}
             className="h-full w-full"
             imgClassName="transition-transform duration-700 ease-out group-hover:scale-105"
           />
@@ -99,7 +99,7 @@ export default function ProductCard({ product, className }) {
             disabled={!inStock}
             className="flex w-full items-center justify-center gap-2 rounded-btn bg-gold py-2.5 font-accent text-sm font-semibold text-ink shadow-gold transition-colors hover:bg-gold-dark hover:text-cream focus-visible:bg-gold-dark focus-visible:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 focus-visible:ring-offset-ivory disabled:opacity-50"
           >
-            <ShoppingBag size={16} /> {needsSizeSelection ? 'Select Size' : 'Add to Cart'}
+            <ShoppingBag size={16} /> {product.variants?.length ? 'Choose options' : needsSizeSelection ? 'Select Size' : 'Add to Cart'}
           </button>
         </div>
       </div>

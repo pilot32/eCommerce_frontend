@@ -54,6 +54,19 @@ export default function ProductDetails() {
   const tabsRef = useRef(null);
 
   useEffect(() => {
+    if (!product) return;
+    const previousTitle = document.title;
+    const meta = document.querySelector('meta[name="description"]');
+    const previousDescription = meta?.getAttribute('content');
+    document.title = product.metaTitle || `${product.name} | Wornora`;
+    if (meta && product.metaDescription) meta.setAttribute('content', product.metaDescription);
+    return () => {
+      document.title = previousTitle;
+      if (meta && previousDescription != null) meta.setAttribute('content', previousDescription);
+    };
+  }, [product]);
+
+  useEffect(() => {
     if (hash === '#reviews' && !loading && product) {
       setActiveTab('reviews');
       tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });

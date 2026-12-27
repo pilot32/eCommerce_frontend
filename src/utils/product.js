@@ -109,6 +109,10 @@ export function normalizeProduct(raw) {
     images: images.length ? images : [],
     rating: Number(raw.reviewCount) > 0 ? Number(raw.averageRating) || 0 : 0,
     reviewCount: Math.max(0, Number(raw.reviewCount) || 0),
+    variants: raw.variants || [],
+    imageAlt: raw.imageAlt || "",
+    metaTitle: raw.metaTitle || "",
+    metaDescription: raw.metaDescription || "",
     sizeStock: Array.isArray(raw.sizeStock) ? raw.sizeStock : undefined,
     sizes: Array.isArray(raw.sizes) ? raw.sizes.filter(Boolean) : [],
     colors: Array.isArray(raw.colors)
@@ -134,7 +138,25 @@ export function normalizeProduct(raw) {
  * @param {object[]} products
  * @param {object} filters - { category, subcategories[], sizes[], minPrice, maxPrice, inStockOnly, search }
  */
-export function stockForSize(product, size) {
+export function findProductVariant(product, size, color) {
+  return product.variants?.find((row) => (row.size || '') === (size || '') && (row.color || '') === (color || ''));
+}
+
+export function productForSelection(product, size, color) {
+  const variant = findProductVariant(product, size, color);
+  if (!variant) return product;
+  return {
+    ...product,
+    ...(variant.price != null ? { price: variant.price, discountedPrice: null } : {}),
+    ...(variant.image ? { images: [variant.image, ...product.images.filter((url) => url !== variant.image)] } : {}),
+  };
+}
+
+export function stockForSize(product, size, color) {
+  if (product.variants?.length) {
+    if (color !== undefined) return findProductVariant(product, size, color)?.stock ?? 0;
+    return product.variants.filter((row) => !size || row.size === size).reduce((sum, row) => sum + row.stock, 0);
+  }
   return size && Array.isArray(product.sizeStock)
     ? product.sizeStock.find((entry) => entry.size === size)?.quantity ?? 0
     : product.stock;

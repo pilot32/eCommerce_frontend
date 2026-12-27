@@ -1,4 +1,4 @@
-import { stockForSize } from '../../utils/product';
+import { stockForSize, productForSelection, findProductVariant } from '../../utils/product';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Heart, RefreshCw, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
@@ -42,10 +42,14 @@ export default function ProductInfo({ product, onViewReviews, className }) {
   const [quantity, setQuantity] = useState(1);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
-  const available = stockForSize(product, selectedSize);
+  const selectedVariant = findProductVariant(product, selectedSize, selectedColor);
+  const hasVariants = Boolean(product.variants?.length);
+  const needsSize = sizes.length > 0 && !selectedSize;
+  const pricedProduct = productForSelection(product, selectedSize, selectedColor);
+  const available = needsSize ? product.stock : stockForSize(product, selectedSize, hasVariants ? selectedColor : undefined);
   const inStock = isInStock(product) && available > 0;
   const maxQty = Math.max(1, Math.min(available, 10));
-  const sizeNote = selectedSize && Array.isArray(product.sizeStock) ? ` in ${selectedSize}` : '';
+  const sizeNote = selectedSize && (Array.isArray(product.sizeStock) || hasVariants) ? ` in ${selectedSize}` : '';
 
   const wished = isWishlisted(product._id);
 
@@ -60,7 +64,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
       return false;
     }
     try {
-      await addToCart(product, Math.min(quantity, maxQty), { selectedSize, selectedColor });
+      await addToCart(pricedProduct, Math.min(quantity, maxQty), { selectedSize, selectedColor });
       return true;
     } catch (err) {
       addToast(err.response?.data?.message || 'Could not add item to cart', 'error');
@@ -117,12 +121,12 @@ export default function ProductInfo({ product, onViewReviews, className }) {
 
       {/* Price */}
       <div className="mt-4">
-        <PriceTag product={product} size="lg" />
+        <PriceTag product={pricedProduct} size="lg" />
       </div>
 
       {/* Description */}
       {product.description && (
-        <p className="mt-5 max-w-prose leading-relaxed text-ink-soft">{product.description}</p>
+        <ProductDescription text={product.description} className="mt-5 max-w-prose space-y-2 leading-relaxed text-ink-soft" />
       )}
 
       {(product.material || product.tags?.length > 0) && (
@@ -149,7 +153,12 @@ export default function ProductInfo({ product, onViewReviews, className }) {
                 <li key={color.name}>
                   <button
                     type="button"
-                    onClick={() => setSelectedColor(color.name)}
+                    onClick={() => {
+                      setSelectedColor(color.name);
+                      if (hasVariants && !needsSize) {
+                        setQuantity((value) => Math.min(value, Math.max(1, stockForSize(product, selectedSize, color.name))));
+                      }
+                    }}
                     aria-label={`Colour ${color.name}`}
                     aria-pressed={isSelected}
                     title={color.name}
@@ -182,7 +191,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
 
       <div className="mb-3" role="status">
         <Badge variant={inStock ? 'soft' : 'outOfStock'}>
-          {!inStock ? `Out of Stock${sizeNote}` : available <= 5 ? `Only ${available} left${sizeNote}` : `In Stock${sizeNote}`}
+          {hasVariants && needsSize ? 'Choose a size to check availability' : !inStock ? `Out of Stock${sizeNote}` : available <= 5 ? `Only ${available} left${sizeNote}` : `In Stock${sizeNote}`}
         </Badge>
       </div>
 
@@ -212,7 +221,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
                     type="button"
                     onClick={() => {
                       setSelectedSize(size);
-                      setQuantity((value) => Math.min(value, Math.max(1, stockForSize(product, size))));
+                      setQuantity((value) => Math.min(value, Math.max(1, stockForSize(product, size, hasVariants ? selectedColor : undefined))));
                     }}
                     aria-pressed={isSelected}
                     className={cn(
@@ -232,6 +241,9 @@ export default function ProductInfo({ product, onViewReviews, className }) {
         </div>
       )}
 
+      {selectedVariant?.image && (
+        <img src={selectedVariant.image} alt={product.imageAlt || `${product.name} in ${selectedColor || selectedSize}`} className="mb-4 size-24 rounded-image object-cover" />
+      )}
       {/* Quantity + stock note */}
       <div className="mb-7 flex flex-wrap items-center gap-4">
         <div>
@@ -246,7 +258,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
         <Button
           size="md"
           className="h-11 flex-1 px-3 text-sm sm:h-12 sm:px-6 sm:text-base"
-          disabled={!inStock}
+          disabled={!inStock || (hasVariants && needsSize)}
           leftIcon={<ShoppingBag size={18} />}
           onClick={handleAddToCart}
         >
@@ -256,7 +268,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
           size="md"
           variant="secondary"
           className="h-11 flex-1 px-3 text-sm sm:h-12 sm:px-6 sm:text-base"
-          disabled={!inStock}
+          disabled={!inStock || (hasVariants && needsSize)}
           onClick={handleBuyNow}
         >
           Buy Now
@@ -294,3 +306,4 @@ export default function ProductInfo({ product, onViewReviews, className }) {
     </div>
   );
 }
+import ProductDescription from './ProductDescription';

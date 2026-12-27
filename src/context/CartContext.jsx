@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import { cartApi } from '../services/cartApi';
 import { couponApi } from '../services/couponApi';
 import { useAuth } from './AuthContext';
-import { normalizeProduct, stockForSize } from '../utils/product';
+import { normalizeProduct, stockForSize, productForSelection } from '../utils/product';
 import { getCartItemKey, mergeCartItem } from '../utils/cart';
 
 const CartContext = createContext(null);
@@ -12,7 +12,7 @@ const normalizeCartItem = (item) => {
   const product = item.productId && typeof item.productId === 'object'
     ? item.productId
     : item;
-  const normalized = normalizeProduct(product);
+  const normalized = productForSelection(normalizeProduct(product), item.selectedSize, item.selectedColor);
 
   return {
     ...normalized,
@@ -154,10 +154,10 @@ export function CartProvider({ children }) {
     }
 
     if (product?.stock != null) {
-      if (Array.isArray(product.sizeStock)) {
+      if (Array.isArray(product.sizeStock) || product.variants?.length) {
         const sameSizeQuantity = cart.reduce((sum, item) =>
-          sum + (item._id === product._id && item.selectedSize === selection.selectedSize ? item.quantity : 0), 0);
-        if (!selection.selectedSize || sameSizeQuantity + quantity > stockForSize(product, selection.selectedSize)) {
+          sum + (item._id === product._id && item.selectedSize === selection.selectedSize && (!product.variants?.length || item.selectedColor === selection.selectedColor) ? item.quantity : 0), 0);
+        if ((product.sizes?.length && !selection.selectedSize) || sameSizeQuantity + quantity > stockForSize(product, selection.selectedSize, selection.selectedColor)) {
           throw new Error('Insufficient stock for the selected size.');
         }
       }
@@ -194,10 +194,10 @@ export function CartProvider({ children }) {
 
     const key = getCartItemKey({ _id: productId, selectedSize: selection.selectedSize, selectedColor: selection.selectedColor });
     const item = cart.find((line) => getCartItemKey(line) === key);
-    if (Array.isArray(item?.sizeStock)) {
+    if (Array.isArray(item?.sizeStock) || item?.variants?.length) {
       const other = cart.reduce((sum, line) =>
-        sum + (line !== item && line._id === productId && line.selectedSize === item.selectedSize ? line.quantity : 0), 0);
-      if (quantity + other > stockForSize(item, item.selectedSize)) throw new Error('Insufficient stock for the selected size.');
+        sum + (line !== item && line._id === productId && line.selectedSize === item.selectedSize && (!item.variants?.length || line.selectedColor === item.selectedColor) ? line.quantity : 0), 0);
+      if (quantity + other > stockForSize(item, item.selectedSize, item.selectedColor)) throw new Error('Insufficient stock for the selected size.');
     }
     setCart((prev) =>
       prev.map((item) => getCartItemKey(item) === key ? { ...item, quantity } : item)
