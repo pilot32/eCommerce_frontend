@@ -107,6 +107,22 @@ const POLICIES = {
   },
 };
 
+POLICIES.shippingReturns = {
+  title: 'Shipping & Returns',
+  subtitle: 'Delivery, order tracking, returns and exchanges.',
+  sections: [...POLICIES.shipping.sections, ...POLICIES.returns.sections],
+};
+
+POLICIES.sizeGuide = {
+  title: 'Size Guide',
+  subtitle: 'Measure before choosing a size on the product page.',
+  sections: [
+    { heading: 'Bust, waist and hips', body: 'Keep the tape level and relaxed. Measure around the fullest part of your bust and hips and the narrowest part of your waist.' },
+    { heading: 'Compare with the product', body: 'Check the sizes listed on the product page. Measure a garment you already own for comparison. If you need a specific garment measurement, contact us with the product name and size.' },
+    { heading: 'Jewellery fit', body: 'Check the size options and notes on the product page. For rings, compare the inside diameter of a ring that fits comfortably.' },
+  ],
+};
+
 export default function PolicyPage({ type = 'shipping' }) {
   const policy = POLICIES[type] || POLICIES.shipping;
 

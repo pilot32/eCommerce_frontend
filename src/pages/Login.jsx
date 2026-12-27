@@ -7,6 +7,8 @@ import Logo from '../components/ui/Logo';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import SmartImage from '../components/ui/SmartImage';
+import GoogleSignIn from '../components/GoogleSignIn';
+import editorialPhoto from '../assets/editorial/login-floral-top.jpg';
 import PageLoader from '../components/ui/PageLoader';
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -19,7 +21,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * register and receive their OTP in the same flow.
  */
 export default function Login() {
-  const { token, user, loading: authLoading, requestOtp, verifyOtp, isAdmin } = useAuth();
+  const { token, user, loading: authLoading, requestOtp, verifyOtp, signInWithGoogle, isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -140,37 +142,42 @@ export default function Login() {
     }
   };
 
+  const handleGoogleSignIn = async (credential) => {
+    if (loading || !credential) return;
+    setLoading(true);
+    setError('');
+    try {
+      await signInWithGoogle(credential);
+      addToast('Welcome back!', 'success');
+      navigate(requestedFrom?.startsWith('/') && !requestedFrom.startsWith('//') && !requestedFrom.startsWith('/admin')
+        ? requestedFrom : '/', { replace: true });
+    } catch (err) {
+      setError(err.response?.data?.message || 'Google sign-in failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-ivory lg:grid lg:grid-cols-2">
-      {/* Brand / imagery panel — hidden on small screens */}
-      <aside className="relative hidden lg:block">
-        <SmartImage
-          src="https://loremflickr.com/1200/1600/saree,indian,woman?lock=21"
-          alt="Woman in an elegant handcrafted Indian saree"
-          className="h-full w-full"
-        />
-        <div className="absolute inset-0 bg-linear-to-t from-ink/85 via-ink/40 to-ink/20" />
-        <div className="absolute inset-0 flex flex-col justify-between p-10 xl:p-14">
-          <Logo size="lg" />
-          <div className="max-w-md">
-            <p className="font-accent text-xs uppercase tracking-[0.2em] text-gold-light">
-              Wornora
-            </p>
-            <p className="mt-3 font-heading text-3xl leading-snug text-cream xl:text-4xl">
-              Handcrafted elegance, woven for you.
-            </p>
-            <p className="mt-4 text-sm leading-relaxed text-cream/80">
-              Sign in with a one-time email code to revisit your wishlist, track
-              orders and continue your journey through India&rsquo;s finest ethnic wear.
-            </p>
-          </div>
-        </div>
+      <aside className="hidden flex-col items-start justify-center gap-6 border-r border-sand bg-cream p-10 lg:flex xl:p-14">
+        <Logo size="lg" />
+        <figure className="w-full max-w-xl border border-sand bg-ivory p-3">
+          <SmartImage
+            src={editorialPhoto}
+            alt="Wornora’s white floral corset top"
+            className="aspect-[4/5] max-h-[65svh] w-full"
+            imgClassName="object-center"
+            loading="eager"
+          />
+          <figcaption className="px-1 pt-3 font-heading text-lg text-maroon">White Floral Corset Top</figcaption>
+        </figure>
       </aside>
 
       {/* Form panel */}
       <section className="flex min-h-screen flex-col px-6 py-10 sm:px-10 lg:px-14">
-        <div className="flex items-center justify-between">
-          <Logo size="md" to="/" />
+        <div className="flex items-center justify-between lg:justify-end">
+          <Logo size="md" to="/" className="lg:hidden" />
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 font-accent text-sm text-ink-soft transition-colors hover:text-gold-dark"
@@ -203,6 +210,7 @@ export default function Login() {
               </div>
             )}
 
+            {step === 'email' && <GoogleSignIn onCredential={handleGoogleSignIn} />}
             {step === 'email' ? (
               <form onSubmit={handleRequestOtp} className="mt-6 space-y-5" noValidate>
                 <Input

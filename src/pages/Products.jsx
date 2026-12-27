@@ -10,6 +10,8 @@ const emptyForm = {
   name: '', description: '', categoryId: '', subcategoryId: '',
   price: '', discountedPrice: '', stock: '', images: [],
   style: '', material: '', colors: [], sizes: '', tags: '', careInstructions: '',
+  sizeStock: null,
+  sizeStockChanged: false,
   shippingDimensions: { weightKg: '', lengthCm: '', widthCm: '', heightCm: '' },
   isActive: true, featured: false, newArrival: false,
 };
@@ -223,6 +225,14 @@ const uploadFiles = async (files) => {
     const shippingDimensionValues = Object.values(form.shippingDimensions);
     const hasShippingDimensions = shippingDimensionValues.some((value) => value !== '');
 
+    if (form.isActive && (!form.images[0]?.trim() || !form.colors.some((color) => color.name.trim()))) {
+      const message = 'Add a primary image and at least one named color before publishing.';
+      setError(message);
+      addToast(message, 'error');
+      setSubmitting(false);
+      return;
+    }
+
     if (hasShippingDimensions && shippingDimensionValues.some((value) => value === '')) {
       const message = 'Enter weight, length, width, and height together for shipping calculations.';
       setError(message);
@@ -238,7 +248,11 @@ const uploadFiles = async (files) => {
       name: form.name.trim(),
       description: form.description.trim(),
       price: Number(form.price),
-      stock: hasStock ? Number(form.stock) : undefined,
+      stock: !form.sizeStock && hasStock ? Number(form.stock) : undefined,
+      sizeStock: form.sizeStock && form.sizeStockChanged
+        ? fromCsv(form.sizes).map((size) => ({ size, quantity: Number(form.sizeStock[size] ?? 0) }))
+        : undefined,
+      sizeStockChanged: undefined,
       discountedPrice: hasDiscountedPrice
         ? Number(form.discountedPrice)
         : (editingId ? null : undefined),
@@ -253,7 +267,7 @@ const uploadFiles = async (files) => {
           hex: color.hex.trim(),
         }))
         .filter((color) => color.name),
-      sizes: fromCsv(form.sizes),
+      sizes: form.sizeStock && !form.sizeStockChanged ? undefined : fromCsv(form.sizes),
       tags: fromCsv(form.tags),
       careInstructions: form.careInstructions.trim(),
       shippingDimensions: hasShippingDimensions
@@ -301,6 +315,10 @@ const uploadFiles = async (files) => {
       material: product.material || '',
       colors: normalizeColors(product.colors),
       sizes: toCsv(product.sizes),
+      sizeStock: Array.isArray(product.sizeStock)
+        ? Object.fromEntries(product.sizeStock.map(({ size, quantity }) => [size, quantity]))
+        : null,
+      sizeStockChanged: false,
       tags: toCsv(product.tags),
       careInstructions: product.careInstructions || '',
       shippingDimensions: {
@@ -411,7 +429,7 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Stock</label>
-                <input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} min="0" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.sizeStock ? fromCsv(form.sizes).reduce((sum, size) => sum + Number(form.sizeStock[size] ?? 0), 0) : form.stock} readOnly={Boolean(form.sizeStock)} onChange={(e) => setForm({ ...form, stock: e.target.value })} min="0" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
@@ -428,7 +446,25 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Sizes</label>
-                <input type="text" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value })} placeholder="S, M, L, XL" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="text" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value, sizeStockChanged: Boolean(form.sizeStock) })} placeholder="S, M, L, XL" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                {fromCsv(form.sizes).length > 0 && (
+                  <fieldset className="mt-3 space-y-2">
+                    <legend className="text-sm font-medium text-gray-700">Stock by size</legend>
+                    {form.sizeStock ? fromCsv(form.sizes).map((size) => (
+                      <label key={size} className="flex items-center gap-2 text-sm">
+                        <span className="min-w-16">{size}</span>
+                        <input type="number" min="0" max="1000000" step="1" required
+                          value={form.sizeStock[size] ?? ''}
+                          className="w-28 rounded border border-gray-300 px-2 py-1"
+                          onChange={(e) => setForm({ ...form, sizeStockChanged: true, sizeStock: { ...form.sizeStock, [size]: e.target.value } })} />
+                      </label>
+                    )) : (
+                      <button type="button" className="text-sm text-blue-700 underline" onClick={() => setForm({ ...form, sizeStock: {}, sizeStockChanged: true })}>
+                        Allocate existing stock by size
+                      </button>
+                    )}
+                  </fieldset>
+                )}
                 <p className="text-xs text-gray-400 mt-1">Use comma separated values.</p>
               </div>
               <div>

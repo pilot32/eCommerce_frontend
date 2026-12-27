@@ -57,8 +57,11 @@ export function useProduct(id) {
 
   useEffect(() => {
     let active = true;
-    load().catch(() => {
-      if (active) setLoading(false);
+    load().catch((err) => {
+      if (active) {
+        setError(err);
+        setLoading(false);
+      }
     });
     return () => {
       active = false;

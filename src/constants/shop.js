@@ -53,4 +53,6 @@ export const SORT_OPTIONS = [
 export const PRICE_RANGE = { min: 0, max: 50000, step: 500 };
 
 /** Products fetched per "page" for the infinite scroll grid (3 rows × 3). */
-export const PRODUCTS_PER_PAGE = 9;
+export const PRODUCTS_PER_PAGE = 12;
+
+export const PRODUCT_GRID_CLASSES = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4 xl:gap-6';

@@ -24,17 +24,20 @@ export default function Toast() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm">
+    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-[45] mx-auto flex max-w-sm flex-col gap-2 sm:left-auto sm:mx-0">
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          role={toast.type === 'error' ? 'alert' : 'status'}
           className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-white text-sm animate-slide-in ${colors[toast.type]}`}
         >
-          <img src={icons[toast.type]} alt={toast.type} className="w-5 h-5 invert" />
-          <span className="flex-1">{toast.message}</span>
+          <img src={icons[toast.type]} alt="" className="h-5 w-5 shrink-0 invert" />
+          <span className="min-w-0 flex-1 wrap-anywhere">{toast.message}</span>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => removeToast(toast.id)}
-            className="text-white/80 hover:text-white text-lg leading-none"
+            className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded text-lg leading-none text-white/80 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
           >
             ×
           </button>

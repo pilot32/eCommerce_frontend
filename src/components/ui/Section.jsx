@@ -26,7 +26,8 @@ export default function Section({
         {hasHeader && (
           <div
             className={cn(
-              'mb-8 flex flex-wrap items-end justify-between gap-4 sm:mb-12',
+              'mb-8 flex flex-wrap gap-4 sm:mb-12',
+              !center && 'items-end justify-between',
               center && 'flex-col items-center text-center'
             )}
           >

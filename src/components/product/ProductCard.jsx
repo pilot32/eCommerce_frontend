@@ -113,7 +113,7 @@ export default function ProductCard({ product, className }) {
           <Rating value={product.rating} count={product.reviewCount} size={12} showValue={false} />
         </div>
         <div className="mt-2">
-          <PriceTag product={product} size="sm" />
+          <PriceTag product={product} size="sm" showDiscount={false} />
         </div>
       </Link>
     </article>

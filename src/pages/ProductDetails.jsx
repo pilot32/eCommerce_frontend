@@ -74,14 +74,16 @@ export default function ProductDetails() {
   }
 
   if (error || !product) {
+    const unavailable = error && error.message !== 'not-found';
     return (
       <Container className="py-10 sm:py-14">
         <EmptyState
           icon="PackageX"
-          title="Product not found"
-          description="This piece may no longer be available."
-          actionLabel="Continue Shopping"
-          actionTo="/shop"
+          title={unavailable ? 'Unable to load product' : 'Product not found'}
+          description={unavailable ? 'Please try again in a moment.' : 'This piece may no longer be available.'}
+          actionLabel={unavailable ? 'Try Again' : 'Continue Shopping'}
+          actionTo={unavailable ? undefined : '/shop'}
+          onAction={unavailable ? () => window.location.reload() : undefined}
         />
       </Container>
     );

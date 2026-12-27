@@ -85,6 +85,7 @@ export default function ProductTabs({
 
   const [reviews, setReviews] = useState([]);
   const [reviewTotal, setReviewTotal] = useState(null);
+  const [ratingDistribution, setRatingDistribution] = useState(null);
   const [reviewPage, setReviewPage] = useState(1);
   const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
   const [reviewsLoading, setReviewsLoading] = useState(false);
@@ -104,6 +105,7 @@ export default function ProductTabs({
     }
 
     setReviewsLoading(true);
+    setRatingDistribution(null);
     try {
       const requests = [reviewApi.getProductReviews(product._id, { page: 1, limit: 20 })];
       if (token) {
@@ -112,6 +114,7 @@ export default function ProductTabs({
       const [listRes, eligRes] = await Promise.all(requests);
       const list = listRes?.data?.reviews || listRes?.data?.data?.reviews || [];
       const pagination = listRes?.data?.pagination || listRes?.data?.data?.pagination;
+      setRatingDistribution(listRes?.data?.distribution ?? listRes?.data?.data?.distribution ?? null);
       setReviews(Array.isArray(list) ? list : []);
       setReviewPage(1);
       setReviewTotal(pagination?.totalItems ?? (Array.isArray(list) ? list.length : 0));
@@ -317,6 +320,21 @@ export default function ProductTabs({
                 </p>
               ) : null}
             </div>
+
+            {ratingDistribution && reviewCountDisplay > 0 && (
+              <ul aria-label="Rating distribution" className="max-w-sm space-y-2">
+                {[5, 4, 3, 2, 1].map((rating) => {
+                  const count = ratingDistribution[rating] ?? 0;
+                  return (
+                    <li key={rating} className="flex items-center gap-3 text-sm">
+                      <span className="w-14">{rating} {rating === 1 ? 'star' : 'stars'}</span>
+                      <meter className="flex-1" min={0} max={reviewCountDisplay} value={count} aria-label={`${rating}-star ratings`} />
+                      <span className="w-8 text-right">{count}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
             {/* Write / Edit Review Form */}
             {canShowForm && (

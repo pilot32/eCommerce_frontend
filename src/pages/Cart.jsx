@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import Container from '../components/ui/Container';
 import Breadcrumb from '../components/ui/Breadcrumb';
@@ -28,13 +28,17 @@ export default function Cart() {
   const { token, loading: authLoading } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isCheckout = searchParams.get('step') === 'checkout';
+  const checkoutHeading = useRef(null);
+  const [shippingPolicy, setShippingPolicy] = useState(null);
   const [addresses, setAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [useSeparateBilling, setUseSeparateBilling] = useState(false);
   const [billingAddressId, setBillingAddressId] = useState('');
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [addressLoading, setAddressLoading] = useState(false);
-  const [shippingQuote, setShippingQuote] = useState(null);
+  const [quotedShipping, setQuotedShipping] = useState(null);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState('');
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -42,10 +46,24 @@ export default function Cart() {
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const selectedAddress = addresses.find((addr) => addr._id === selectedAddressId) || null;
   const activeAddressId = selectedAddress?._id || '';
-  const cartQuoteKey = cart.map((item) => `${item._id}:${item.quantity}:${item.priceAddition || item.price}`).join('|');
+  const quoteKey = JSON.stringify([activeAddressId, paymentMethod, coupon?.code, coupon?.discount, cartTotal,
+    cart.map((item) => [getCartItemKey(item), item.quantity])]);
+  const shippingQuote = isCheckout && quotedShipping?.key === quoteKey ? quotedShipping.quote : null;
 
   useEffect(() => {
-    if (!token || cart.length === 0) {
+    let active = true;
+    shippingApi.getPolicy().then(({ data }) => {
+      if (active) setShippingPolicy(data);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (isCheckout && !authLoading && !cartLoading && cart.length > 0) checkoutHeading.current?.focus();
+  }, [isCheckout, authLoading, cartLoading, cart.length]);
+
+  useEffect(() => {
+    if (!isCheckout || !token || cart.length === 0) {
       setAddresses([]);
       setSelectedAddressId('');
       setBillingAddressId('');
@@ -80,12 +98,13 @@ export default function Cart() {
 
     loadAddresses();
     return () => { active = false; };
-  }, [token, cart.length]);
+  }, [isCheckout, token, cart.length]);
 
   useEffect(() => {
-    if (!token || !activeAddressId || !cartQuoteKey) {
-      setShippingQuote(null);
+    if (!isCheckout || !token || !activeAddressId || cart.length === 0) {
+      setQuotedShipping(null);
       setShippingError('');
+      setShippingLoading(false);
       return;
     }
 
@@ -98,10 +117,10 @@ export default function Cart() {
           shippingAddressId: activeAddressId,
           paymentMethod,
         });
-        if (active) setShippingQuote(response.data);
+        if (active) setQuotedShipping({ key: quoteKey, quote: response.data });
       } catch (err) {
         if (active) {
-          setShippingQuote(null);
+          setQuotedShipping(null);
           setShippingError(err.response?.data?.message || 'Delivery charges could not be calculated');
         }
       } finally {
@@ -111,7 +130,7 @@ export default function Cart() {
 
     loadShippingQuote();
     return () => { active = false; };
-  }, [token, activeAddressId, cartQuoteKey, coupon?.code, coupon?.discount, paymentMethod]);
+  }, [isCheckout, token, activeAddressId, quoteKey, paymentMethod, cart.length]);
 
   const handleApplyCoupon = async (code) => {
     try {
@@ -143,7 +162,7 @@ export default function Cart() {
 
     if (!token) {
       addToast('Please sign in to place your order', 'error');
-      navigate('/login', { state: { from: '/cart' } });
+      navigate('/login', { state: { from: '/cart?step=checkout' } });
       return;
     }
 
@@ -164,6 +183,8 @@ export default function Cart() {
       navigate('/profile?tab=addresses');
       return;
     }
+
+    if (!shippingQuote || shippingLoading) return;
 
     const checkoutRequestId = typeof crypto?.randomUUID === 'function'
       ? crypto.randomUUID()
@@ -287,7 +308,9 @@ export default function Cart() {
           <p className="font-accent text-xs uppercase tracking-[0.2em] text-gold-dark">
             Shopping Bag
           </p>
-          <h1 className="mt-1 font-heading text-3xl text-ink sm:text-4xl">Your Cart</h1>
+          <h1 ref={checkoutHeading} tabIndex={-1} className="mt-1 font-heading text-3xl text-ink sm:text-4xl">
+            {isCheckout ? 'Checkout' : 'Your Cart'}
+          </h1>
           <p className="mt-1 text-ink-soft">{pluralize(cartCount, 'item')} in your cart</p>
         </div>
       </header>
@@ -307,11 +330,11 @@ export default function Cart() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <button
               type="button"
-              onClick={() => navigate('/shop')}
+              onClick={() => isCheckout ? setSearchParams({}) : navigate('/shop')}
               className="inline-flex h-11 items-center gap-2 font-accent text-sm font-semibold text-ink transition-colors hover:text-gold-dark"
             >
               <ArrowLeft size={16} />
-              Continue shopping
+              {isCheckout ? 'Back to cart' : 'Continue shopping'}
             </button>
 
             <button
@@ -328,7 +351,7 @@ export default function Cart() {
         {/* Summary */}
         <aside className="lg:col-span-1">
           <div className="lg:sticky lg:top-28">
-            <div className="mb-4 rounded-card border border-sand bg-white p-4 shadow-soft">
+            {isCheckout && <div className="mb-4 rounded-card border border-sand bg-white p-4 shadow-soft">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-accent text-xs uppercase tracking-[0.18em] text-gold-dark">
                   Delivery Address
@@ -348,7 +371,7 @@ export default function Cart() {
                   <p className="text-sm text-ink-soft">
                     Sign in to use saved addresses and place your order.
                   </p>
-                  <Button to="/login" state={{ from: '/cart' }} className="mt-3">Sign In</Button>
+                  <Button to="/login" state={{ from: '/cart?step=checkout' }} className="mt-3">Sign In</Button>
                 </div>
               ) : addressLoading ? (
                 <p className="mt-2 text-sm text-ink-soft">Loading addresses...</p>
@@ -446,19 +469,21 @@ export default function Cart() {
                   </button>
                 </div>
               )}
-            </div>
+            </div>}
             <OrderSummary
               subtotal={cartTotal}
               coupon={coupon}
               shippingQuote={shippingQuote}
+              shippingPolicy={shippingPolicy}
+              isCheckout={isCheckout}
               shippingLoading={shippingLoading}
               paymentMethod={paymentMethod}
               onPaymentMethodChange={setPaymentMethod}
               onApplyCoupon={handleApplyCoupon}
               onRemoveCoupon={handleRemoveCoupon}
-              onCheckout={handleCheckout}
-              checkoutLabel={placingOrder ? 'Processing Order...' : paymentMethod === 'COD' ? 'Place COD Order' : 'Pay Online (Test)'}
-              checkoutDisabled={placingOrder || addressLoading || shippingLoading || Boolean(token && selectedAddress && !shippingQuote)}
+              onCheckout={isCheckout ? handleCheckout : () => setSearchParams({ step: 'checkout' })}
+              checkoutLabel={isCheckout ? (placingOrder ? 'Processing Order…' : 'Place Order') : 'Proceed to Checkout'}
+              checkoutDisabled={isCheckout && (placingOrder || addressLoading || shippingLoading || !token || !shippingQuote)}
             />
           </div>
         </aside>

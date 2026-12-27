@@ -9,14 +9,14 @@ import { useAuth } from '../../context/AuthContext';
 /**
  * Left slide-in navigation for mobile/tablet.
  */
-export default function MobileNav({ open, onClose }) {
+export default function MobileNav({ open, onClose, collections }) {
   const { user, isAdmin } = useAuth();
   const { categories } = useCategories();
 
   return (
     <Drawer open={open} onClose={onClose} side="left" title="Menu">
       <div className="space-y-7 p-5">
-        <SearchBar onSubmitted={onClose} />
+        <SearchBar collections={collections} onSubmitted={onClose} />
 
         <nav className="flex flex-col">
           {PRIMARY_NAV.map((link) => (

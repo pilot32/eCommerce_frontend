@@ -25,7 +25,10 @@ export function useCatalog(options = {}) {
         setError(null);
       })
       .catch((err) => {
-        if (active) setError(err);
+        if (active) {
+          setProducts([]);
+          setError(err);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);

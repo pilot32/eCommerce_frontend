@@ -1,3 +1,4 @@
+import { PRODUCT_GRID_CLASSES } from '../../constants/shop';
 import { cn } from '../../utils/cn';
 
 /**
@@ -24,7 +25,7 @@ export function ProductCardSkeleton() {
 /** A responsive grid of product card skeletons. */
 export function ProductGridSkeleton({ count = 6, className }) {
   return (
-    <div className={cn('grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3', className)}>
+    <div className={cn(PRODUCT_GRID_CLASSES, className)}>
       {Array.from({ length: count }).map((_, i) => (
         <ProductCardSkeleton key={i} />
       ))}

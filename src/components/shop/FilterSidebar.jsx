@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { cn } from '../../utils/cn';
 import { SIZES, PRICE_RANGE } from '../../constants/shop';
 import { useCategories } from '../../hooks/useCategories';
@@ -29,12 +30,14 @@ export default function FilterSidebar({
   resetSignal = 0,
   availableColors = [],
   availableStyles = [],
+  availableSizes = [],
   className,
 }) {
   const inStockId = useId();
   const minId = useId();
   const maxId = useId();
   const { categories } = useCategories();
+  const { materials = [], colorHex = {} } = useOutletContext() ?? {};
 
   // Subcategories for the currently selected category (none when "All").
   const activeCategory = categories.find((c) => c.slug === filters.category);
@@ -85,6 +88,10 @@ export default function FilterSidebar({
 
   const parsedMin = parsePriceInput(minDraft);
   const parsedMax = parsePriceInput(maxDraft);
+  const sliderMax = Math.max(PRICE_RANGE.max, parsedMin ?? 0, parsedMax ?? 0);
+  const lower = Math.min(parsedMin ?? 0, parsedMax ?? sliderMax);
+  const upper = Math.max(parsedMax ?? sliderMax, lower);
+  const rangeThumb = 'pointer-events-none absolute inset-x-0 top-0 h-6 w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-maroon [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-maroon';
   const hasInvalidPriceRange =
     parsedMin !== undefined && parsedMax !== undefined && parsedMin > parsedMax;
 
@@ -192,6 +199,15 @@ export default function FilterSidebar({
         <h4 className="font-accent text-sm font-semibold uppercase tracking-[0.12em] text-ink">
           Price
         </h4>
+        <div className="relative h-6" role="group" aria-label="Price range">
+          <div aria-hidden="true" className="absolute inset-x-0 top-2.5 h-1 rounded bg-sand">
+            <div className="absolute h-full rounded bg-gold-dark" style={{ left: `${lower / sliderMax * 100}%`, right: `${(1 - upper / sliderMax) * 100}%` }} />
+          </div>
+          <input type="range" min={0} max={sliderMax} step={1} value={lower} aria-label="Minimum price slider"
+            className={rangeThumb} onChange={(e) => setMinDraft(String(Math.min(Number(e.target.value), upper)))} />
+          <input type="range" min={0} max={sliderMax} step={1} value={upper} aria-label="Maximum price slider"
+            className={rangeThumb} onChange={(e) => setMaxDraft(String(Math.max(Number(e.target.value), lower)))} />
+        </div>
         <div className="flex items-end gap-3">
           <Input
             id={minId}
@@ -237,7 +253,7 @@ export default function FilterSidebar({
           Size
         </legend>
         <div className="flex flex-wrap gap-2">
-          {SIZES.map((size) => {
+          {[...new Set([...SIZES.filter((size) => availableSizes.includes(size)), ...availableSizes, ...(filters.sizes ?? [])])].map((size) => {
             const active = filters.sizes.includes(size);
             return (
               <button
@@ -332,13 +348,29 @@ export default function FilterSidebar({
                       : 'border-sand bg-cream text-ink-soft hover:border-gold'
                   )}
                 >
-                  {colorName}
+                  <span className="inline-flex items-center gap-1.5">
+                    {colorHex[colorName] && <span aria-hidden="true" className="size-3 rounded-full border border-ink/25" style={{ backgroundColor: colorHex[colorName] }} />}
+                    {colorName}
+                  </span>
                 </button>
               );
             })}
           </div>
         </fieldset>
       )}
+
+      <label className="block space-y-2 text-sm text-ink">
+        <span className="block font-accent font-semibold">Material / Fabric</span>
+        <select value={filters.material ?? ''} onChange={(e) => onChange({ material: e.target.value })}
+          className="w-full rounded-input border border-sand bg-cream px-3 py-2">
+          <option value="">All materials</option>
+          {[...new Set([...materials, ...(filters.material ? [filters.material] : [])])].map((name) => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" checked={filters.saleOnly} onChange={(e) => onChange({ saleOnly: e.target.checked })} className="accent-gold" />
+        Discounted products only
+      </label>
 
       {/* Style */}
       {(availableStyles.length > 0 || filters.style) && (

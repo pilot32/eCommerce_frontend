@@ -7,7 +7,7 @@ import { cn } from '../../utils/cn';
  * Search input that navigates to the shop with a `search` query param.
  * Used inline in the header (desktop) and inside the mobile nav / search row.
  */
-export default function SearchBar({ className, autoFocus = false, onSubmitted }) {
+export default function SearchBar({ className, autoFocus = false, onSubmitted, collections = [] }) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
@@ -26,7 +26,9 @@ export default function SearchBar({ className, autoFocus = false, onSubmitted })
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         autoFocus={autoFocus}
-        placeholder="Search for sarees, lehengas, jewellery…"
+        placeholder={collections.length
+          ? `Search for ${collections.slice(0, 3).map(({ label }) => label.toLowerCase()).join(', ')}…`
+          : 'Search products…'}
         aria-label="Search products"
         className="h-11 w-full rounded-full border border-sand bg-cream pl-11 pr-4 text-sm text-ink placeholder:text-ink-mute focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30"
       />

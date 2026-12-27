@@ -1,3 +1,4 @@
+import { stockForSize } from '../../utils/product';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Heart, RefreshCw, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
@@ -34,14 +35,17 @@ export default function ProductInfo({ product, onViewReviews, className }) {
   const colors = product.colors || [];
   const sizes = product.sizes || [];
   const isJewellery = product.category === 'jewellery';
-  const inStock = isInStock(product);
-  const maxQty = product.stock > 0 ? Math.min(product.stock, 10) : 1;
 
   const [selectedColor, setSelectedColor] = useState(colors[0]?.name || '');
   // Jewellery is one-size, so pre-select it; clothing must be chosen explicitly.
   const [selectedSize, setSelectedSize] = useState(isJewellery ? sizes[0] || '' : '');
   const [quantity, setQuantity] = useState(1);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+
+  const available = stockForSize(product, selectedSize);
+  const inStock = isInStock(product) && available > 0;
+  const maxQty = Math.max(1, Math.min(available, 10));
+  const sizeNote = selectedSize && Array.isArray(product.sizeStock) ? ` in ${selectedSize}` : '';
 
   const wished = isWishlisted(product._id);
 
@@ -56,7 +60,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
       return false;
     }
     try {
-      await addToCart(product, quantity, { selectedSize, selectedColor });
+      await addToCart(product, Math.min(quantity, maxQty), { selectedSize, selectedColor });
       return true;
     } catch (err) {
       addToast(err.response?.data?.message || 'Could not add item to cart', 'error');
@@ -176,6 +180,12 @@ export default function ProductInfo({ product, onViewReviews, className }) {
         </div>
       )}
 
+      <div className="mb-3" role="status">
+        <Badge variant={inStock ? 'soft' : 'outOfStock'}>
+          {!inStock ? `Out of Stock${sizeNote}` : available <= 5 ? `Only ${available} left${sizeNote}` : `In Stock${sizeNote}`}
+        </Badge>
+      </div>
+
       {/* Size selector */}
       {sizes.length > 0 && (
         <div className="mb-6">
@@ -200,7 +210,10 @@ export default function ProductInfo({ product, onViewReviews, className }) {
                 <li key={size}>
                   <button
                     type="button"
-                    onClick={() => setSelectedSize(size)}
+                    onClick={() => {
+                      setSelectedSize(size);
+                      setQuantity((value) => Math.min(value, Math.max(1, stockForSize(product, size))));
+                    }}
                     aria-pressed={isSelected}
                     className={cn(
                       'inline-flex h-11 min-w-[2.75rem] items-center justify-center rounded-btn border px-4 font-accent text-sm font-semibold transition-all duration-200',
@@ -210,7 +223,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
                         : 'border-sand bg-cream text-ink hover:border-gold-dark'
                     )}
                   >
-                    {size}
+                    {size}{stockForSize(product, size) === 0 ? ' · Sold out' : ''}
                   </button>
                 </li>
               );
@@ -225,13 +238,6 @@ export default function ProductInfo({ product, onViewReviews, className }) {
           <p className="mb-3 font-accent text-sm font-semibold text-ink">Quantity</p>
           <QuantityStepper value={quantity} onChange={setQuantity} min={1} max={maxQty} />
         </div>
-        {inStock ? (
-          product.stock != null && product.stock <= 5 && (
-            <Badge variant="soft">Only {product.stock} left</Badge>
-          )
-        ) : (
-          <Badge variant="outOfStock">Out of Stock</Badge>
-        )}
       </div>
 
       {/* Action row */}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import Card from '../ui/Card';
 import SmartImage from '../ui/SmartImage';
@@ -8,21 +9,25 @@ import IconButton from '../ui/IconButton';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/format';
-import { getEffectivePrice } from '../../utils/product';
+import { getEffectivePrice, stockForSize } from '../../utils/product';
+import { cn } from '../../utils/cn';
 
 /**
  * A single line in the cart — thumbnail, name, variant, unit price,
  * quantity stepper, line total and a remove button.
  * Stacks on mobile, becomes a horizontal row from `sm:` upwards.
  */
-export default function CartItem({ item }) {
+export default function CartItem({ item, compact = false, onProductClick }) {
   const { updateQuantity, removeFromCart } = useCart();
   const { addToast } = useToast();
+  const [error, setError] = useState('');
+  const reportError = (message) => compact ? setError(message) : addToast(message, 'error');
 
   const productLink = `/product/${item._id}`;
   const lineTotal = getEffectivePrice(item) * item.quantity;
-  const isUnavailable = item.isActive === false || item.stock === 0;
-  const maxQty = item.stock > 0 ? Math.min(item.stock, 10) : 1;
+  const stock = stockForSize(item, item.selectedSize);
+  const isUnavailable = item.isActive === false || stock === 0;
+  const maxQty = stock > 0 ? Math.min(stock, 10) : 1;
 
   const variant = [
     item.selectedSize && `Size: ${item.selectedSize}`,
@@ -30,27 +35,29 @@ export default function CartItem({ item }) {
   ].filter(Boolean).join(' · ');
 
   const handleRemove = async () => {
+    setError('');
     try {
       await removeFromCart(item._id, item);
       addToast(`${item.name} removed from cart`, 'info');
     } catch (err) {
-      addToast(err.response?.data?.message || 'Could not remove item', 'error');
+      reportError(err.response?.data?.message || 'Could not remove item');
     }
   };
 
   return (
     <Card className="p-3 sm:p-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className={cn('flex gap-4', compact ? 'items-start' : 'flex-col sm:flex-row sm:items-center')}>
         {/* Thumbnail */}
         <Link
           to={productLink}
+          onClick={onProductClick}
           className="block shrink-0 self-start sm:self-auto"
           aria-label={item.name}
         >
           <SmartImage
             src={item.images?.[0]}
             alt={item.name}
-            className="aspect-[4/5] w-24 rounded-image sm:w-28"
+            className={cn('aspect-[4/5] rounded-image', compact ? 'w-16' : 'w-24 sm:w-28')}
           />
         </Link>
 
@@ -60,6 +67,7 @@ export default function CartItem({ item }) {
             <div className="min-w-0">
               <Link
                 to={productLink}
+                onClick={onProductClick}
                 className="font-heading text-base text-ink transition-colors hover:text-gold-dark sm:text-lg"
               >
                 {item.name}
@@ -75,9 +83,9 @@ export default function CartItem({ item }) {
                   {item.isActive === false ? 'This piece is no longer available — remove it to continue.' : 'Currently out of stock — remove this item to continue.'}
                 </p>
               )}
-              {item.stock > 0 && item.quantity > item.stock && (
+              {stock > 0 && item.quantity > stock && (
                 <p className="mt-0.5 text-sm font-medium text-maroon">
-                  Only {item.stock} left in stock — reduce quantity to continue.
+                  Only {stock} left in stock — reduce quantity to continue.
                 </p>
               )}
               <div className="mt-1.5">
@@ -101,9 +109,12 @@ export default function CartItem({ item }) {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <QuantityStepper
               value={item.quantity}
-              onChange={(q) => updateQuantity(item._id, q, item).catch((err) => {
-                addToast(err.response?.data?.message || 'Could not update quantity', 'error');
-              })}
+              onChange={(q) => {
+                setError('');
+                return updateQuantity(item._id, q, item).catch((err) => {
+                  reportError(err.response?.data?.message || 'Could not update quantity');
+                });
+              }}
               max={maxQty}
               size="sm"
             />
@@ -126,6 +137,7 @@ export default function CartItem({ item }) {
           </div>
         </div>
       </div>
+      {error && <p role="alert" className="mt-2 text-sm text-maroon">{error}</p>}
     </Card>
   );
 }

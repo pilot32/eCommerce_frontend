@@ -33,6 +33,7 @@ const buildBackendParams = (filters, sort, limit, page = 1) => ({
   maxPrice: filters.maxPrice,
   color: filters.color || undefined,
   style: filters.style || undefined,
+  material: filters.material || undefined,
   minRating: filters.minRating != null ? Number(filters.minRating) : undefined,
   inStock: filters.inStockOnly || undefined,
   ...sortToBackendParams(sort),
@@ -57,6 +58,7 @@ export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCT
       filters.maxPrice,
       filters.color,
       filters.style,
+      filters.material,
       filters.minRating,
       filters.inStockOnly,
       sort,
@@ -71,10 +73,13 @@ export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCT
   const [error, setError] = useState(null);
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const retry = useCallback(() => setRetryCount((count) => count + 1), []);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError(null);
     setVisibleCount(pageSize);
 
     loadCatalogResult({ params: baseParams })
@@ -86,7 +91,11 @@ export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCT
         setError(null);
       })
       .catch((err) => {
-        if (active) setError(err);
+        if (active) {
+          setAll([]);
+          setPagination(null);
+          setError(err);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -95,7 +104,7 @@ export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCT
     return () => {
       active = false;
     };
-  }, [paramsKey, pageSize]);
+  }, [paramsKey, pageSize, retryCount]);
 
   const filtered = useMemo(() => {
     const result = filterProducts(all, filters);
@@ -153,6 +162,8 @@ export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCT
         setLoadedPage(nextPage);
       }
       setVisibleCount((count) => count + pageSize);
+    } catch (err) {
+      setError(err);
     } finally {
       setLoadingMore(false);
     }
@@ -170,6 +181,7 @@ export function useShopProducts({ filters, sort = 'featured', pageSize = PRODUCT
     availableStyles,
     loading,
     error,
+    retry,
     hasMore,
     loadMore,
     loadingMore,

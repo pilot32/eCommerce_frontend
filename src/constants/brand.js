@@ -7,7 +7,7 @@ export const BRAND = {
   name: 'Wornora',
   tagline: 'by keerti',
   description:
-    'Handcrafted Indian ethnic women’s fashion — sarees, lehengas, kurtis and jewellery that celebrate your desi heritage.',
+    'Indian fashion and jewellery for women, from printed kurtis and floral tops to statement earrings and rings.',
   phone: '+91 98765 43210',
   email: 'care@wornora.com',
   addressLine: '12 Heritage Lane, Jaipur, Rajasthan 302001',
@@ -34,8 +34,8 @@ export const PRIMARY_NAV = [
 export const USPS = [
   {
     icon: 'Sparkles',
-    title: 'Handcrafted with Love',
-    description: 'Every piece is crafted by skilled Indian artisans using time-honoured techniques.',
+    title: 'Festive & Everyday Style',
+    description: 'Discover printed kurtis, floral tops and jewellery for everyday wear and special occasions.',
   },
   {
     icon: 'Truck',
@@ -58,20 +58,14 @@ export const USPS = [
 export const FOOTER_LINKS = {
   Shop: [
     { label: 'All Products', to: '/shop' },
-    { label: 'New Arrivals', to: '/shop?filter=new' },
-    { label: 'Kurtis', to: '/shop?category=clothing&subcategory=kurtis' },
-    { label: 'Tops', to: '/shop?category=clothing&subcategory=tops' },
-    { label: 'Earrings', to: '/shop?category=jewellery&subcategory=earrings' },
-    { label: 'Rings', to: '/shop?category=jewellery&subcategory=rings' },
-    { label: 'Festive Edit', to: '/shop?filter=sale' },
     { label: 'Offers & Coupons', to: '/offers' },
   ],
   'Customer Care': [
     { label: 'Contact Us', to: '/contact' },
     { label: 'Track Order', to: '/track-order' },
-    { label: 'Shipping Policy', to: '/shipping-policy' },
-    { label: 'Returns & Exchange', to: '/return-policy' },
-    { label: 'FAQs', to: '/faq' },
+    { label: 'Shipping & Returns', to: '/shipping-returns' },
+    { label: 'Size Guide', to: '/size-guide' },
+    { label: 'FAQs', to: '/faqs' },
   ],
   Company: [
     { label: 'About Wornora', to: '/about' },
@@ -81,9 +75,4 @@ export const FOOTER_LINKS = {
 };
 
 /** Social links — lucide icon names. */
-export const SOCIAL_LINKS = [
-  { label: 'Instagram', icon: 'Instagram', href: 'https://instagram.com' },
-  { label: 'Facebook', icon: 'Facebook', href: 'https://facebook.com' },
-  { label: 'Youtube', icon: 'Youtube', href: 'https://youtube.com' },
-  { label: 'Twitter', icon: 'Twitter', href: 'https://twitter.com' },
-];
+export const SOCIAL_LINKS = [];

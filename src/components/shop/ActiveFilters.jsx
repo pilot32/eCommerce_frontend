@@ -22,15 +22,14 @@ function Chip({ label, onRemove }) {
 }
 
 /**
- * Removable chips summarising every active filter, plus a "Clear all".
+ * Removable chips summarising every active filter.
  * Renders nothing when no filters are applied.
  *
  * @param {object} props
  * @param {object} props.filters
  * @param {(patch: object) => void} props.onChange
- * @param {() => void} props.onClearAll
  */
-export default function ActiveFilters({ filters, onChange, onClearAll, className }) {
+export default function ActiveFilters({ filters, onChange, className }) {
   const { categories, subcategoryLookup } = useCategories();
   const chips = [];
 
@@ -117,6 +116,14 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
     });
   }
 
+  if (filters.material) {
+    chips.push({
+      key: 'material',
+      label: filters.material,
+      onRemove: () => onChange({ material: undefined }),
+    });
+  }
+
   if (chips.length === 0) return null;
 
   return (
@@ -124,13 +131,6 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
       {chips.map((chip) => (
         <Chip key={chip.key} label={chip.label} onRemove={chip.onRemove} />
       ))}
-      <button
-        type="button"
-        onClick={onClearAll}
-        className="ml-1 font-accent text-sm font-medium text-gold-dark underline-offset-2 transition-colors hover:text-ink hover:underline"
-      >
-        Clear all
-      </button>
     </div>
   );
 }

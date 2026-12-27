@@ -98,18 +98,24 @@ export function AuthProvider({ children }) {
       email: (email || '').trim().toLowerCase(),
       code: (code || '').trim(),
     });
-    const { user: userData, token: authToken } = response.data;
+    return applySession(response.data);
+  };
+
+  const signInWithGoogle = async (credential) => applySession((await authApi.signInWithGoogle(credential)).data);
+
+  const applySession = (data) => {
+    const { user: userData, token: authToken } = data;
     setUser(userData);
     setToken(authToken);
     localStorage.setItem('token', authToken);
     localStorage.setItem('user', JSON.stringify(userData));
-    return response.data;
+    return data;
   };
 
   const isAdmin = user?.role === 'ADMIN';
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, requestOtp, verifyOtp, logout, updateUser, isAdmin }}>
+    <AuthContext.Provider value={{ user, token, loading, requestOtp, verifyOtp, signInWithGoogle, logout, updateUser, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

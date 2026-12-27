@@ -2,38 +2,18 @@ import { productApi } from './productApi';
 import { categoryApi } from './categoryApi';
 import { subcategoryApi } from './subcategoryApi';
 import { normalizeProduct } from '../utils/product';
-import { SAMPLE_PRODUCTS } from '../constants/sampleData';
 import { CATEGORIES } from '../constants/shop';
 
 /**
  * Single source of truth for the product catalogue.
  *
  * Tries the real backend once and caches the promise (so navigating between
- * pages doesn't refetch). If the API is unreachable or returns nothing, it
- * falls back to the bundled sample catalogue so the storefront stays usable.
+ * pages doesn't refetch). Failures are surfaced and evicted from the cache so
+ * retrying can recover; an empty successful response still means no products.
  */
 const cache = new Map();
 
 const cacheKey = (params) => JSON.stringify(params || {});
-
-const hasActiveFilters = (params = {}) =>
-  Boolean(
-    params.search ||
-      params.category ||
-      params.subcategory ||
-      params.minPrice !== undefined ||
-      params.maxPrice !== undefined ||
-      params.inStock ||
-      params.color ||
-      params.style ||
-      params.size ||
-      params.minRating !== undefined ||
-      params.categoryId ||
-      params.subcategoryId ||
-      params.featured !== undefined ||
-      params.newArrival !== undefined ||
-      params.onSale
-  );
 
 export function loadCatalogResult({ force = false, params = {} } = {}) {
   const key = cacheKey(params);
@@ -58,12 +38,8 @@ export function loadCatalogResult({ force = false, params = {} } = {}) {
       return { products, pagination };
     })
     .catch((err) => {
-      // Only fall back to sample products when the API itself is unreachable
-      // on an unfiltered catalogue load; never mask 0-result or invalid filters.
-      if (!err?.response && !hasActiveFilters(params)) {
-        return { products: SAMPLE_PRODUCTS, pagination: null };
-      }
-      return { products: [], pagination: null };
+      if (cache.get(key) === request) cache.delete(key);
+      throw err;
     });
 
   cache.set(key, request);

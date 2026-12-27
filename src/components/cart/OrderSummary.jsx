@@ -2,6 +2,7 @@ import { ShoppingBag, ShieldCheck, RefreshCcw } from 'lucide-react';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import CouponInput from './CouponInput';
+import FreeShippingProgress from './FreeShippingProgress';
 import { formatCurrency } from '../../utils/format';
 import { FREE_DELIVERY_THRESHOLD } from '../../constants/sampleData';
 
@@ -14,6 +15,8 @@ export default function OrderSummary({
   subtotal,
   coupon,
   shippingQuote,
+  shippingPolicy,
+  isCheckout = false,
   shippingLoading = false,
   paymentMethod = 'COD',
   onPaymentMethodChange,
@@ -28,8 +31,10 @@ export default function OrderSummary({
   const deliveryFee = shippingQuote?.deliveryCharge;
   const shippingFee = shippingQuote?.recommendedCourier?.shippingFee;
   const codFee = shippingQuote?.recommendedCourier?.codFee || 0;
-  const freeShippingThreshold = shippingQuote?.freeShippingThreshold || FREE_DELIVERY_THRESHOLD;
-  const remainingForFreeShipping = Math.max(freeShippingThreshold - subtotalAfterDiscount, 0);
+  const freeShippingThreshold = shippingQuote?.freeShippingThreshold ?? shippingPolicy?.freeShippingThreshold ?? FREE_DELIVERY_THRESHOLD;
+  const remainingForFreeShipping = Math.max(Math.round((freeShippingThreshold - subtotalAfterDiscount) * 100) / 100, 0);
+  const baseFees = shippingPolicy ? Object.values(shippingPolicy.standardBaseFees) : [45, 115];
+  const baseFeeRange = `${formatCurrency(Math.min(...baseFees))}–${formatCurrency(Math.max(...baseFees))}`;
   const grandTotal = subtotalAfterDiscount + (deliveryFee || 0);
 
   return (
@@ -59,7 +64,9 @@ export default function OrderSummary({
             {shippingLoading ? (
               <span className="text-ink-soft">Calculating...</span>
             ) : deliveryFee === undefined ? (
-              <span className="text-ink-soft">Enter delivery address</span>
+              remainingForFreeShipping > 0
+                ? <span className="text-ink-soft">{baseFeeRange} base</span>
+                : <span className="text-teal">FREE</span>
             ) : (shippingFee ?? deliveryFee) === 0 ? (
               <span className="text-teal">FREE</span>
             ) : (
@@ -76,13 +83,11 @@ export default function OrderSummary({
         )}
       </dl>
 
-      {remainingForFreeShipping > 0 ? (
-        <p className="mt-3 rounded-input bg-gold-glow px-3 py-2 text-xs text-ink-soft">
-          Add <span className="font-semibold text-ink">{formatCurrency(remainingForFreeShipping)}</span> more to unlock free standard shipping.
-        </p>
-      ) : (
-        <p className="mt-3 rounded-input bg-teal/10 px-3 py-2 text-xs font-medium text-teal">
-          Free standard shipping unlocked on this order{paymentMethod === 'COD' ? ' (COD fee applies for Cash on Delivery).' : '.'}
+      <FreeShippingProgress subtotal={subtotalAfterDiscount} threshold={freeShippingThreshold} />
+
+      {deliveryFee === undefined && remainingForFreeShipping > 0 && (
+        <p className="mt-3 text-xs text-ink-soft">
+          Base rate depends on your pincode. Add {formatCurrency(shippingPolicy?.extraHalfKgFee ?? 20)} per extra 500 g above 500 g.
         </p>
       )}
 
@@ -96,13 +101,13 @@ export default function OrderSummary({
 
       {/* Grand total */}
       <div className="flex items-baseline justify-between">
-        <span className="font-heading text-lg text-ink">Grand Total</span>
+        <span className="font-heading text-lg text-ink">{deliveryFee === undefined ? 'Subtotal after discounts' : 'Grand Total'}</span>
         <span className="font-accent text-xl font-semibold text-ink">
           {formatCurrency(grandTotal)}
         </span>
       </div>
 
-      <fieldset className="mt-5">
+      {isCheckout && <fieldset className="mt-5">
         <legend className="font-accent text-sm font-semibold text-ink">Payment Method</legend>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
@@ -123,7 +128,7 @@ export default function OrderSummary({
         {paymentMethod === 'RAZORPAY' && (
           <p className="mt-2 text-xs text-ink-mute">Razorpay Test Mode: no real money is charged.</p>
         )}
-      </fieldset>
+      </fieldset>}
 
       {/* Coupon */}
       <div className="mt-5">

@@ -87,10 +87,13 @@ function App() {
                     <Route path="about" element={<About />} />
                     <Route path="contact" element={<Contact />} />
                     <Route path="shipping-policy" element={<PolicyPage type="shipping" />} />
+                    <Route path="shipping-returns" element={<PolicyPage type="shippingReturns" />} />
+                    <Route path="size-guide" element={<PolicyPage type="sizeGuide" />} />
                     <Route path="return-policy" element={<PolicyPage type="returns" />} />
                     <Route path="privacy-policy" element={<PolicyPage type="privacy" />} />
                     <Route path="terms" element={<PolicyPage type="terms" />} />
                     <Route path="faq" element={<PolicyPage type="faq" />} />
+                    <Route path="faqs" element={<PolicyPage type="faq" />} />
                     <Route path="*" element={<NotFound />} />
                   </Route>
 

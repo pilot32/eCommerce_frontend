@@ -32,12 +32,12 @@ function ActionLink({ to, label, badge = 0, children }) {
   );
 }
 
-export default function StoreHeader() {
+export default function StoreHeader({ collections }) {
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { cartCount } = useCart();
+  const { cartCount, drawerOpen, setDrawerOpen } = useCart();
   const { wishlistCount } = useWishlist();
   const { user, isAdmin } = useAuth();
 
@@ -82,7 +82,7 @@ export default function StoreHeader() {
           <Logo size="sm" className="shrink-0" />
 
           <div className="mx-auto hidden w-full max-w-sm lg:block">
-            <SearchBar />
+            <SearchBar collections={collections} />
           </div>
 
           <div className="ml-auto flex items-center gap-0.5 lg:ml-0">
@@ -96,9 +96,10 @@ export default function StoreHeader() {
             <ActionLink to="/wishlist" label="Wishlist" badge={wishlistCount}>
               <Heart size={20} />
             </ActionLink>
-            <ActionLink to="/cart" label="Cart" badge={cartCount}>
+            <IconButton label="Cart" badge={cartCount} aria-haspopup="dialog" aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(!drawerOpen)}>
               <ShoppingBag size={20} />
-            </ActionLink>
+            </IconButton>
             <ActionLink to={user ? '/profile' : '/login'} label={user ? 'My account' : 'Login'}>
               <User size={20} />
             </ActionLink>
@@ -113,7 +114,7 @@ export default function StoreHeader() {
         {/* Mobile search row */}
         {searchOpen && (
           <div className="border-t border-sand/60 px-4 py-3 lg:hidden">
-            <SearchBar autoFocus onSubmitted={() => setSearchOpen(false)} />
+            <SearchBar collections={collections} autoFocus onSubmitted={() => setSearchOpen(false)} />
           </div>
         )}
 
@@ -143,7 +144,7 @@ export default function StoreHeader() {
         </nav>
       </div>
 
-      <MobileNav open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <MobileNav collections={collections} open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
   );
 }

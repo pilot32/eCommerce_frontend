@@ -107,13 +107,9 @@ export function normalizeProduct(raw) {
         ? Number(raw.discountedPrice)
         : null,
     images: images.length ? images : [],
-    rating:
-      raw.averageRating != null
-        ? Number(raw.averageRating) || 0
-        : raw.rating != null
-          ? Number(raw.rating) || 0
-          : 0,
-    reviewCount: Number(raw.reviewCount ?? raw.reviews) || 0,
+    rating: Number(raw.reviewCount) > 0 ? Number(raw.averageRating) || 0 : 0,
+    reviewCount: Math.max(0, Number(raw.reviewCount) || 0),
+    sizeStock: Array.isArray(raw.sizeStock) ? raw.sizeStock : undefined,
     sizes: Array.isArray(raw.sizes) ? raw.sizes.filter(Boolean) : [],
     colors: Array.isArray(raw.colors)
       ? raw.colors
@@ -138,6 +134,12 @@ export function normalizeProduct(raw) {
  * @param {object[]} products
  * @param {object} filters - { category, subcategories[], sizes[], minPrice, maxPrice, inStockOnly, search }
  */
+export function stockForSize(product, size) {
+  return size && Array.isArray(product.sizeStock)
+    ? product.sizeStock.find((entry) => entry.size === size)?.quantity ?? 0
+    : product.stock;
+}
+
 export function filterProducts(products, filters = {}) {
   const {
     category,
@@ -160,7 +162,7 @@ export function filterProducts(products, filters = {}) {
   return products.filter((p) => {
     if (category && p.category !== category) return false;
     if (subcategories.length && !subcategories.includes(p.subcategory)) return false;
-    if (sizes.length && !sizes.some((s) => p.sizes.includes(s))) return false;
+    if (sizes.length && !sizes.some((s) => p.sizes.includes(s) && (!inStockOnly || stockForSize(p, s) > 0))) return false;
     if (inStockOnly && !isInStock(p)) return false;
     if (saleOnly && getDiscountPercent(p) <= 0) return false;
     if (colorTarget && !(p.colors || []).some((c) => c.name?.toLowerCase().includes(colorTarget))) {

@@ -11,7 +11,7 @@ import { useToast } from '../../context/ToastContext';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function StoreFooter() {
+export default function StoreFooter({ collections }) {
   const { addToast } = useToast();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribing, setSubscribing] = useState(false);
@@ -44,7 +44,7 @@ export default function StoreFooter() {
           <div>
             <h3 className="font-heading text-2xl text-cream">Join the Wornora family</h3>
             <p className="mt-1 text-sm text-cream/80">
-              Receive early access to festive edits, handcrafted drops, and seasonal offers.
+              Receive early access to new collections, festive edits, and seasonal offers.
             </p>
           </div>
           <form onSubmit={handleSubscribe} className="flex flex-col gap-2.5 sm:flex-row md:ml-auto md:w-full md:max-w-md" noValidate>
@@ -67,7 +67,7 @@ export default function StoreFooter() {
       {/* Main */}
       <Container className="grid grid-cols-2 gap-8 py-14 md:grid-cols-4 lg:grid-cols-5">
         <div className="col-span-2 lg:col-span-2">
-          <Logo size="md" />
+          <Logo size="md" onDark />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-cream/70">{BRAND.description}</p>
           <ul className="mt-5 space-y-2 text-sm text-cream/70">
             <li className="flex items-center gap-2">
@@ -98,7 +98,7 @@ export default function StoreFooter() {
           <div key={title}>
             <h4 className="font-accent text-sm font-semibold uppercase tracking-wider text-cream">{title}</h4>
             <ul className="mt-4 space-y-2.5">
-              {links.map((link) => (
+              {(title === 'Shop' ? [links[0], ...collections, links.at(-1)] : links).map((link) => (
                 <li key={link.label}>
                   <Link to={link.to} className="text-sm text-cream/70 transition-colors hover:text-gold">
                     {link.label}
@@ -114,7 +114,7 @@ export default function StoreFooter() {
       <div className="border-t border-white/10">
         <Container className="flex flex-col items-center justify-between gap-4 py-6 sm:flex-row">
           <p className="text-xs text-cream/60">
-            © {BRAND.year} {BRAND.name} · {BRAND.tagline}. All rights reserved.
+            © {new Date().getFullYear()} {BRAND.name} · {BRAND.tagline}. All rights reserved.
           </p>
           <div className="flex items-center gap-2">
             {SOCIAL_LINKS.map((social) => (

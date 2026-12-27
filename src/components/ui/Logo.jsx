@@ -11,17 +11,17 @@ const SIZES = {
 /**
  * Golden Wornora wordmark with the "by keerti" sub-label.
  */
-export default function Logo({ size = 'md', to = '/', className }) {
+export default function Logo({ size = 'md', to = '/', className, onDark = false }) {
   return (
     <Link
       to={to}
       className={cn('group inline-flex flex-col leading-none', className)}
       aria-label={`${BRAND.name} — home`}
     >
-      <span className={cn('text-gold-gradient font-heading font-semibold tracking-wide', SIZES[size])}>
+      <span className={cn('font-heading font-semibold tracking-wide', onDark ? 'text-gold-light' : 'text-maroon', SIZES[size])}>
         {BRAND.name}
       </span>
-      <span className="mt-0.5 self-end font-accent text-[10px] uppercase tracking-[0.3em] text-ink-mute">
+      <span className={cn('mt-0.5 self-end font-accent text-[10px] uppercase tracking-[0.3em]', onDark ? 'text-cream' : 'text-ink')}>
         {BRAND.tagline}
       </span>
     </Link>

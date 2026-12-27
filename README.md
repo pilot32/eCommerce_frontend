@@ -16,9 +16,9 @@ npm run lint     # eslint
 ```
 
 A backend is expected at `http://localhost:5000` (proxied via `/api`, configurable
-through `BACKEND_URL` / `VITE_API_URL`). When the API is unreachable the catalogue
-gracefully falls back to a bundled sample dataset, so the storefront is fully
-browsable on its own.
+through `BACKEND_URL` / `VITE_API_URL`). Catalogue failures display an error with
+a retry action. Start the backend to browse actual products; sample data does
+not substitute for a working API.
 
 ## Routes
 

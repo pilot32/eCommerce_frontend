@@ -1,5 +1,6 @@
+import { PRODUCTS_PER_PAGE } from '../constants/shop';
 import { useMemo, useState, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal } from 'lucide-react';
 
 import Container from '../components/ui/Container';
@@ -27,6 +28,7 @@ import { pluralize } from '../utils/format';
  * a single centralised filter object. Infinite scroll loads more on demand.
  */
 export default function Shop() {
+  const { collections = [], sizes = [] } = useOutletContext() ?? {};
   const [searchParams, setSearchParams] = useSearchParams();
   const [sheetOpen, setSheetOpen] = useState(false);
   const { categories, subcategoryLookup } = useCategories();
@@ -44,11 +46,13 @@ export default function Shop() {
   const urlInStock = searchParams.get('inStock') === 'true';
   const urlColor = searchParams.get('color') || '';
   const urlStyle = searchParams.get('style') || '';
+  const material = searchParams.get('material') || undefined;
+  const urlDiscount = searchParams.get('discount') === 'true';
   const urlMinRatingRaw = searchParams.get('minRating');
 
   // filter=new implies the "newest" sort unless the user picked another sort.
   const sort = urlSort || (urlFilter === 'new' ? 'newest' : 'featured');
-  const saleOnly = urlFilter === 'sale';
+  const saleOnly = urlFilter === 'sale' || urlDiscount;
 
   const parsedSizes = useMemo(
     () => (urlSizesRaw ? urlSizesRaw.split(',').filter(Boolean) : []),
@@ -77,6 +81,7 @@ export default function Shop() {
       inStockOnly: urlInStock,
       color: urlColor || undefined,
       style: urlStyle || undefined,
+      material,
       minRating: parsedMinRating,
       saleOnly,
       search: urlSearch,
@@ -90,6 +95,7 @@ export default function Shop() {
       urlInStock,
       urlColor,
       urlStyle,
+      material,
       parsedMinRating,
       saleOnly,
       urlSearch,
@@ -102,6 +108,8 @@ export default function Shop() {
     availableColors,
     availableStyles,
     loading,
+    error,
+    retry,
     hasMore,
     loadMore,
     loadingMore,
@@ -167,13 +175,18 @@ export default function Shop() {
       if ('style' in changePatch) {
         paramPatch.style = changePatch.style || undefined;
       }
+      if ('material' in changePatch) paramPatch.material = changePatch.material || undefined;
+      if ('saleOnly' in changePatch) {
+        paramPatch.discount = changePatch.saleOnly ? 'true' : undefined;
+        if (!changePatch.saleOnly && urlFilter === 'sale') paramPatch.filter = undefined;
+      }
       if ('minRating' in changePatch) {
         paramPatch.minRating = changePatch.minRating != null ? changePatch.minRating : undefined;
       }
 
       if (Object.keys(paramPatch).length) writeParams(paramPatch);
     },
-    [writeParams]
+    [writeParams, urlFilter]
   );
 
   const handleSortChange = useCallback(
@@ -195,12 +208,14 @@ export default function Shop() {
       inStock: undefined,
       color: undefined,
       style: undefined,
+      material: undefined,
+      discount: undefined,
       minRating: undefined,
     });
   }, [writeParams]);
 
   // --- Infinite scroll sentinel -----------------------------------------
-  const sentinelRef = useInfiniteScroll(loadMore, { enabled: hasMore });
+  const sentinelRef = useInfiniteScroll(loadMore, { enabled: hasMore && !error && !loading });
 
   // --- Heading + breadcrumb derived from context -------------------------
   const categoryName = urlCategory
@@ -231,17 +246,13 @@ export default function Shop() {
       {/* Page header */}
       <header className="mt-5 animate-fade-up">
         <h1 className="font-heading text-3xl text-ink sm:text-4xl">{title}</h1>
-        <p className="mt-2 text-ink-soft">
-          {loading
-            ? 'Loading our latest pieces…'
-            : `${pluralize(resultCount, 'product')} to explore`}
-        </p>
+        {error && <p className="mt-2 text-ink-soft">Our collection is temporarily unavailable.</p>}
       </header>
 
       {/* Toolbar */}
       <div className="mt-6 flex items-center justify-between gap-4 border-y border-sand/70 py-3">
         <p className="font-accent text-sm text-ink-mute">
-          {loading ? '—' : pluralize(resultCount, 'result')}
+          {loading || error ? '—' : pluralize(resultCount, 'result')}
         </p>
         <div className="flex items-center gap-3">
           <SortDropdown value={sort} onChange={handleSortChange} />
@@ -260,7 +271,6 @@ export default function Shop() {
       <ActiveFilters
         filters={filters}
         onChange={handleFilterChange}
-        onClearAll={clearAll}
         className="mt-4"
       />
 
@@ -275,20 +285,38 @@ export default function Shop() {
               resetSignal={filterResetCount}
               availableColors={availableColors}
               availableStyles={availableStyles}
+              availableSizes={sizes}
             />
           </div>
         </aside>
 
         <div className="min-w-0 flex-1">
           {loading ? (
-            <ProductGridSkeleton count={9} />
+            <ProductGridSkeleton count={PRODUCTS_PER_PAGE} />
+          ) : error ? (
+            <div role="alert">
+              <EmptyState
+                icon="RefreshCw"
+                title="Unable to load products"
+                description="We couldn’t reach our collection. Please try again."
+                actionLabel="Try Again"
+                onAction={retry}
+              />
+            </div>
           ) : visibleProducts.length === 0 ? (
             <EmptyState
               icon="SearchX"
               title="No products found"
-              description="Try adjusting your filters or search."
+              description={urlSearch ? 'Try a different search or explore an in-stock collection.' : 'Try adjusting your filters.'}
               actionLabel="Clear Filters"
               onAction={clearAll}
+              secondary={urlSearch && collections.length > 0 && (
+                <nav aria-label="In-stock collections" className="flex flex-wrap justify-center gap-3">
+                  {collections.slice(0, 4).map(({ label, to }) => (
+                    <Link key={to} to={to} className="rounded-btn border border-sand px-3 py-2 text-sm text-ink hover:border-gold">{label}</Link>
+                  ))}
+                </nav>
+              )}
             />
           ) : (
             <>
@@ -324,7 +352,7 @@ export default function Shop() {
         resetSignal={filterResetCount}
         availableColors={availableColors}
         availableStyles={availableStyles}
-        resultCount={resultCount}
+        availableSizes={sizes}
       />
     </Container>
   );

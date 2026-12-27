@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import { cartApi } from '../services/cartApi';
 import { couponApi } from '../services/couponApi';
 import { useAuth } from './AuthContext';
-import { normalizeProduct } from '../utils/product';
+import { normalizeProduct, stockForSize } from '../utils/product';
 import { getCartItemKey, mergeCartItem } from '../utils/cart';
 
 const CartContext = createContext(null);
@@ -36,6 +36,7 @@ const normalizeCartResponse = (data) => ({
 
 export function CartProvider({ children }) {
   const { token, loading: authLoading } = useAuth();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [cart, setCart] = useState(() => {
     if (localStorage.getItem('token')) return [];
     try {
@@ -147,10 +148,19 @@ export function CartProvider({ children }) {
   const addToCart = async (product, quantity = 1, selection = {}) => {
     if (token) {
       const response = await cartApi.add({ productId: product._id, quantity, ...selection });
-      return applyBackendCart(response.data);
+      const result = applyBackendCart(response.data);
+      setDrawerOpen(true);
+      return result;
     }
 
     if (product?.stock != null) {
+      if (Array.isArray(product.sizeStock)) {
+        const sameSizeQuantity = cart.reduce((sum, item) =>
+          sum + (item._id === product._id && item.selectedSize === selection.selectedSize ? item.quantity : 0), 0);
+        if (!selection.selectedSize || sameSizeQuantity + quantity > stockForSize(product, selection.selectedSize)) {
+          throw new Error('Insufficient stock for the selected size.');
+        }
+      }
       const currentProductQty = cart.reduce(
         (sum, item) => sum + (item._id === product._id ? item.quantity : 0),
         0
@@ -161,6 +171,7 @@ export function CartProvider({ children }) {
     }
 
     setCart((prev) => mergeCartItem(prev, product, quantity, selection));
+    setDrawerOpen(true);
   };
 
   const removeFromCart = async (productId, selection = {}) => {
@@ -182,6 +193,12 @@ export function CartProvider({ children }) {
     }
 
     const key = getCartItemKey({ _id: productId, selectedSize: selection.selectedSize, selectedColor: selection.selectedColor });
+    const item = cart.find((line) => getCartItemKey(line) === key);
+    if (Array.isArray(item?.sizeStock)) {
+      const other = cart.reduce((sum, line) =>
+        sum + (line !== item && line._id === productId && line.selectedSize === item.selectedSize ? line.quantity : 0), 0);
+      if (quantity + other > stockForSize(item, item.selectedSize)) throw new Error('Insufficient stock for the selected size.');
+    }
     setCart((prev) =>
       prev.map((item) => getCartItemKey(item) === key ? { ...item, quantity } : item)
     );
@@ -296,6 +313,8 @@ export function CartProvider({ children }) {
         removeCoupon,
         cartCount,
         cartTotal,
+        drawerOpen,
+        setDrawerOpen,
       }}
     >
       {children}
