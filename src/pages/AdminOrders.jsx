@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { formatCurrency, formatDate } from '../utils/format';
 
 const ORDER_STATUSES = [
+  'PENDING',
   'PLACED',
   'CONFIRMED',
   'SHIPPED',
@@ -15,6 +16,17 @@ const ORDER_STATUSES = [
 ];
 
 const PAYMENT_STATUSES = ['PENDING', 'PAID', 'COMPLETED', 'FAILED', 'REFUNDED'];
+
+const STATUS_TRANSITIONS = {
+  PENDING: ['CANCELLED'],
+  PLACED: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['SHIPPED', 'CANCELLED'],
+  SHIPPED: ['OUT_FOR_DELIVERY', 'DELIVERED'],
+  OUT_FOR_DELIVERY: ['DELIVERED'],
+  DELIVERED: ['RETURNED'],
+  CANCELLED: [],
+  RETURNED: [],
+};
 
 const formatStatus = (status) =>
   String(status || '')
@@ -44,17 +56,21 @@ export default function AdminOrders() {
   });
   const [draftStatus, setDraftStatus] = useState({});
   const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState('');
 
-  const fetchOrders = async (nextFilters = filters) => {
+  const fetchOrders = async (nextFilters = filters, nextPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const params = Object.fromEntries(
-        Object.entries(nextFilters).filter(([, value]) => value)
-      );
+      const params = {
+        ...Object.fromEntries(
+          Object.entries(nextFilters).filter(([, value]) => value)
+        ),
+        page: nextPage,
+      };
       const response = await orderApi.getAll(params);
       const list = getOrdersFromResponse(response.data);
       setOrders(list);
@@ -83,13 +99,15 @@ export default function AdminOrders() {
 
   const handleApplyFilters = (e) => {
     e.preventDefault();
-    fetchOrders();
+    setPage(1);
+    fetchOrders(filters, 1);
   };
 
   const handleResetFilters = () => {
     const nextFilters = { search: '', orderStatus: '', paymentStatus: '' };
     setFilters(nextFilters);
-    fetchOrders(nextFilters);
+    setPage(1);
+    fetchOrders(nextFilters, 1);
   };
 
   const handleStatusChange = (orderId) => (e) =>
@@ -120,13 +138,13 @@ export default function AdminOrders() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
-          {pagination?.total !== undefined && (
-            <p className="text-sm text-gray-500 mt-1">{pagination.total} total orders</p>
+          {(pagination?.totalItems ?? pagination?.total) !== undefined && (
+            <p className="text-sm text-gray-500 mt-1">{pagination.totalItems ?? pagination.total} total orders</p>
           )}
         </div>
         <button
           type="button"
-          onClick={fetchOrders}
+          onClick={() => fetchOrders()}
           className="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors"
         >
           Refresh
@@ -257,9 +275,14 @@ export default function AdminOrders() {
                           onClick={(e) => e.stopPropagation()}
                           className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
-                          {ORDER_STATUSES.map((status) => (
-                            <option key={status} value={status}>{formatStatus(status)}</option>
-                          ))}
+                          {ORDER_STATUSES.map((status) => {
+                            const allowed = status === order.orderStatus || (STATUS_TRANSITIONS[order.orderStatus] || []).includes(status);
+                            return (
+                              <option key={status} value={status} disabled={!allowed}>
+                                {formatStatus(status)}
+                              </option>
+                            );
+                          })}
                         </select>
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -283,6 +306,38 @@ export default function AdminOrders() {
           </table>
         </div>
       </div>
+
+      {pagination && pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+          <span>Page {pagination.currentPage} of {pagination.totalPages}</span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!pagination.hasPrevPage}
+              onClick={() => {
+                const next = page - 1;
+                setPage(next);
+                fetchOrders(filters, next);
+              }}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={!pagination.hasNextPage}
+              onClick={() => {
+                const next = page + 1;
+                setPage(next);
+                fetchOrders(filters, next);
+              }}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

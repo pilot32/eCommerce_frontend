@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { productApi} from '../services/productApi';
 import { categoryApi } from '../services/categoryApi';
 import { subcategoryApi } from '../services/subcategoryApi';
+import { clearCatalogCache } from '../services/catalog';
 import { useToast } from '../context/ToastContext';
 import { uploadImages } from '../services/productApi';
 
@@ -9,8 +10,10 @@ const emptyForm = {
   name: '', description: '', categoryId: '', subcategoryId: '',
   price: '', discountedPrice: '', stock: '', images: [],
   style: '', material: '', colors: [], sizes: '', tags: '', careInstructions: '',
+  sizeStock: null,
+  sizeStockChanged: false,
   shippingDimensions: { weightKg: '', lengthCm: '', widthCm: '', heightCm: '' },
-  isActive: true, featured: false,
+  isActive: true, featured: false, newArrival: false,
 };
 
 const toCsv = (value) => Array.isArray(value) ? value.join(', ') : value || '';
@@ -40,15 +43,30 @@ export default function Products() {
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
   const [form, setForm] = useState(emptyForm);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [filterCategory, setFilterCategory] = useState('');
+  const [filterActive, setFilterActive] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   //file uploading state and function
   const [uploading,setUploading]=useState(false);
   const fileInputRef = useRef(null);
 
-  const fetchProducts = async () => {
+  const fetchProducts = async (nextPage = page, nextSearch = appliedSearch, nextCategory = filterCategory, nextActive = filterActive) => {
+    setLoading(true);
     try {
-      const res = await productApi.getAll();
+      const params = {
+        page: nextPage,
+        limit: 20,
+        ...(nextSearch ? { search: nextSearch } : {}),
+        ...(nextCategory ? { categoryId: nextCategory } : {}),
+        ...(nextActive !== '' ? { isActive: nextActive } : {}),
+      };
+      const res = await productApi.getAll(params);
       const data = res.data.products || res.data || [];
       setProducts(Array.isArray(data) ? data : []);
+      setPagination(res.data.pagination || null);
     } catch (err) {
       setError('Failed to fetch products');
       addToast('Failed to fetch products', 'error');
@@ -79,9 +97,12 @@ export default function Products() {
   };
 
   useEffect(() => {
-    fetchProducts();
     fetchCategories();
   }, []);
+
+  useEffect(() => {
+    fetchProducts(page, appliedSearch, filterCategory, filterActive);
+  }, [page, appliedSearch, filterCategory, filterActive]);
 
   const resetForm = () => {
     setForm(emptyForm);
@@ -204,6 +225,14 @@ const uploadFiles = async (files) => {
     const shippingDimensionValues = Object.values(form.shippingDimensions);
     const hasShippingDimensions = shippingDimensionValues.some((value) => value !== '');
 
+    if (form.isActive && (!form.images[0]?.trim() || !form.colors.some((color) => color.name.trim()))) {
+      const message = 'Add a primary image and at least one named color before publishing.';
+      setError(message);
+      addToast(message, 'error');
+      setSubmitting(false);
+      return;
+    }
+
     if (hasShippingDimensions && shippingDimensionValues.some((value) => value === '')) {
       const message = 'Enter weight, length, width, and height together for shipping calculations.';
       setError(message);
@@ -219,7 +248,11 @@ const uploadFiles = async (files) => {
       name: form.name.trim(),
       description: form.description.trim(),
       price: Number(form.price),
-      stock: hasStock ? Number(form.stock) : undefined,
+      stock: !form.sizeStock && hasStock ? Number(form.stock) : undefined,
+      sizeStock: form.sizeStock && form.sizeStockChanged
+        ? fromCsv(form.sizes).map((size) => ({ size, quantity: Number(form.sizeStock[size] ?? 0) }))
+        : undefined,
+      sizeStockChanged: undefined,
       discountedPrice: hasDiscountedPrice
         ? Number(form.discountedPrice)
         : (editingId ? null : undefined),
@@ -234,7 +267,7 @@ const uploadFiles = async (files) => {
           hex: color.hex.trim(),
         }))
         .filter((color) => color.name),
-      sizes: fromCsv(form.sizes),
+      sizes: form.sizeStock && !form.sizeStockChanged ? undefined : fromCsv(form.sizes),
       tags: fromCsv(form.tags),
       careInstructions: form.careInstructions.trim(),
       shippingDimensions: hasShippingDimensions
@@ -254,6 +287,7 @@ const uploadFiles = async (files) => {
         await productApi.create(payload);
         addToast('Product created successfully!', 'success');
       }
+      clearCatalogCache();
       resetForm();
       fetchProducts();
     } catch (err) {
@@ -281,6 +315,10 @@ const uploadFiles = async (files) => {
       material: product.material || '',
       colors: normalizeColors(product.colors),
       sizes: toCsv(product.sizes),
+      sizeStock: Array.isArray(product.sizeStock)
+        ? Object.fromEntries(product.sizeStock.map(({ size, quantity }) => [size, quantity]))
+        : null,
+      sizeStockChanged: false,
       tags: toCsv(product.tags),
       careInstructions: product.careInstructions || '',
       shippingDimensions: {
@@ -289,17 +327,19 @@ const uploadFiles = async (files) => {
         widthCm: product.shippingDimensions?.widthCm ?? '',
         heightCm: product.shippingDimensions?.heightCm ?? '',
       },
-      isActive: product.isActive ?? true, featured: product.featured || false,
+      isActive: product.isActive ?? true, featured: product.featured || false, newArrival: Boolean(product.newArrival),
     });
     setEditingId(product._id);
     setShowForm(true);
     if (getId(product.categoryId)) fetchSubcategories(getId(product.categoryId));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this product?')) return;
     try {
       await productApi.delete(id);
+      clearCatalogCache();
       addToast('Product deleted successfully!', 'success');
       fetchProducts();
     } catch (err) {
@@ -312,11 +352,24 @@ const uploadFiles = async (files) => {
   const handleToggleStatus = async (product) => {
     try {
       await productApi.updateStatus(product._id, { isActive: !product.isActive });
+      clearCatalogCache();
       addToast(`Product marked as ${product.isActive ? 'inactive' : 'active'}`, 'success');
       fetchProducts();
     } catch (err) {
       const msg = err.response?.data?.message || 'Status update failed';
       setError(msg);
+      addToast(msg, 'error');
+    }
+  };
+
+  const handleToggleFeatured = async (product) => {
+    try {
+      await productApi.updateFeatured(product._id, { featured: !product.featured });
+      clearCatalogCache();
+      addToast(`Product ${product.featured ? 'removed from featured' : 'marked as featured'}`, 'success');
+      fetchProducts();
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Featured update failed';
       addToast(msg, 'error');
     }
   };
@@ -368,7 +421,7 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Price *</label>
-                <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required min="0" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required min="0.01" step="0.01" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Discounted Price</label>
@@ -376,7 +429,7 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Stock</label>
-                <input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} min="0" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.sizeStock ? fromCsv(form.sizes).reduce((sum, size) => sum + Number(form.sizeStock[size] ?? 0), 0) : form.stock} readOnly={Boolean(form.sizeStock)} onChange={(e) => setForm({ ...form, stock: e.target.value })} min="0" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
@@ -393,7 +446,25 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Sizes</label>
-                <input type="text" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value })} placeholder="S, M, L, XL" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="text" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value, sizeStockChanged: Boolean(form.sizeStock) })} placeholder="S, M, L, XL" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                {fromCsv(form.sizes).length > 0 && (
+                  <fieldset className="mt-3 space-y-2">
+                    <legend className="text-sm font-medium text-gray-700">Stock by size</legend>
+                    {form.sizeStock ? fromCsv(form.sizes).map((size) => (
+                      <label key={size} className="flex items-center gap-2 text-sm">
+                        <span className="min-w-16">{size}</span>
+                        <input type="number" min="0" max="1000000" step="1" required
+                          value={form.sizeStock[size] ?? ''}
+                          className="w-28 rounded border border-gray-300 px-2 py-1"
+                          onChange={(e) => setForm({ ...form, sizeStockChanged: true, sizeStock: { ...form.sizeStock, [size]: e.target.value } })} />
+                      </label>
+                    )) : (
+                      <button type="button" className="text-sm text-blue-700 underline" onClick={() => setForm({ ...form, sizeStock: {}, sizeStockChanged: true })}>
+                        Allocate existing stock by size
+                      </button>
+                    )}
+                  </fieldset>
+                )}
                 <p className="text-xs text-gray-400 mt-1">Use comma separated values.</p>
               </div>
               <div>
@@ -494,9 +565,10 @@ return (
                         <button
                           type="button"
                           onClick={() => removeImage(index)}
-                          className="absolute -top-2 -right-2 bg-red-500 text-white w-5 h-5 rounded-full text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          aria-label={`Remove image ${index + 1}`}
+                          className="absolute -top-2 -right-2 bg-red-500 text-white w-5 h-5 rounded-full text-xs flex items-center justify-center opacity-90 group-hover:opacity-100 transition-opacity"
                         >
-                          
+                          ×
                         </button>
                       </div>
                     ))}
@@ -513,6 +585,10 @@ return (
                   <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} className="w-4 h-4 text-blue-600 rounded" />
                   <span className="text-sm font-medium text-gray-700">Featured</span>
                 </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={form.newArrival} onChange={(e) => setForm({ ...form, newArrival: e.target.checked })} className="w-4 h-4 text-blue-600 rounded" />
+                  <span className="text-sm font-medium text-gray-700">New Arrival</span>
+                </label>
               </div>
             </div>
             <div className="flex gap-3">
@@ -526,6 +602,66 @@ return (
           </form>
         </div>
       )}
+
+      {/* Filters */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const trimmed = search.trim();
+          if (trimmed === appliedSearch && page === 1) {
+            fetchProducts(1, trimmed, filterCategory, filterActive);
+            return;
+          }
+          setPage(1);
+          setAppliedSearch(trimmed);
+        }}
+        className="mb-6 grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow md:grid-cols-4"
+      >
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, style, material, tags"
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <select
+          value={filterCategory}
+          onChange={(e) => { setPage(1); setFilterCategory(e.target.value); }}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">All Categories</option>
+          {categories.map((cat) => (
+            <option key={cat._id} value={cat._id}>{cat.name}</option>
+          ))}
+        </select>
+        <select
+          value={filterActive}
+          onChange={(e) => { setPage(1); setFilterActive(e.target.value); }}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">All Statuses</option>
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+        <div className="flex gap-2">
+          <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+            Search
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setAppliedSearch('');
+              setFilterCategory('');
+              setFilterActive('');
+              setPage(1);
+            }}
+            className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
+          >
+            Reset
+          </button>
+        </div>
+      </form>
 
       {/* Products Table */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -560,7 +696,14 @@ return (
                           <div className="w-10 h-10 bg-gray-200 rounded flex items-center justify-center text-gray-400 text-xs">No img</div>
                         )}
                         <div>
-                          <p className="text-sm font-medium text-gray-900">{product.name}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-medium text-gray-900">{product.name}</p>
+                            {product.newArrival && (
+                              <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-700">
+                                New
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-gray-500 truncate max-w-48">{product.style || product.description}</p>
                           {product.colors?.length > 0 && (
                             <p className="text-xs text-gray-400 truncate max-w-48">Colors: {product.colors.map((color) => color.name).join(', ')}</p>
@@ -570,17 +713,43 @@ return (
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">{getCategoryName(product.categoryId)}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">
-                      <span className="font-medium">₹{product.price}</span>
-                      {product.discountedPrice && <span className="text-gray-400 line-through ml-2 text-xs">₹{product.discountedPrice}</span>}
+                      {product.discountedPrice != null && product.discountedPrice > 0 && product.discountedPrice < product.price ? (
+                        <>
+                          <span className="font-medium">₹{product.discountedPrice}</span>
+                          <span className="text-gray-400 line-through ml-2 text-xs">₹{product.price}</span>
+                        </>
+                      ) : (
+                        <span className="font-medium">₹{product.price}</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">{product.stock ?? '-'}</td>
                     <td className="px-6 py-4">
-                      <button onClick={() => handleToggleStatus(product)} className={`px-3 py-1 rounded-full text-xs font-medium ${product.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleStatus(product);
+                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${product.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+                      >
                         {product.isActive ? 'Active' : 'Inactive'}
                       </button>
                     </td>
                     <td className="px-6 py-4">
-                      {product.featured ? <span className="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-medium">Featured</span> : <span className="text-gray-400 text-xs">No</span>}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleFeatured(product);
+                        }}
+                        className={`px-2.5 py-1 rounded text-xs font-medium ${
+                          product.featured
+                            ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200'
+                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                        }`}
+                      >
+                        {product.featured ? 'Featured' : 'Standard'}
+                      </button>
                     </td>
                     <td className="px-6 py-4 text-right space-x-2">
                       <button
@@ -609,6 +778,32 @@ return (
           </table>
         </div>
       </div>
+
+      {pagination && pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+          <span>
+            Page {pagination.currentPage} of {pagination.totalPages} ({pagination.totalItems} products)
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!pagination.hasPrevPage}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={!pagination.hasNextPage}
+              onClick={() => setPage((p) => p + 1)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 

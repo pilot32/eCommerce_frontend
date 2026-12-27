@@ -14,22 +14,25 @@ const STORAGE_KEY = 'wornora_wishlist';
 export function WishlistProvider({ children }) {
   const { token, loading: authLoading } = useAuth();
   const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
 
   useEffect(() => {
     if (token || authLoading) return;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setItems(JSON.parse(saved));
+      const parsed = saved ? JSON.parse(saved) : [];
+      setItems(Array.isArray(parsed) ? parsed : []);
     } catch {
       localStorage.removeItem(STORAGE_KEY);
+      setItems([]);
     }
+    setLoading(false);
   }, [token, authLoading]);
 
   useEffect(() => {
-    if (token) return;
+    if (token || authLoading) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items, token]);
+  }, [items, token, authLoading]);
 
   const normalizeWishlistItem = (item) => {
     const product = item.productId && typeof item.productId === 'object'
@@ -60,7 +63,46 @@ export function WishlistProvider({ children }) {
 
   useEffect(() => {
     if (!token || authLoading) return;
-    refreshWishlist().catch(() => setItems([]));
+    let active = true;
+
+    async function syncAndLoadWishlist() {
+      setLoading(true);
+      let guestItems = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (Array.isArray(saved) && saved.length > 0) {
+          guestItems = saved;
+        }
+      } catch {
+        guestItems = [];
+      }
+
+      if (guestItems.length > 0) {
+        localStorage.removeItem(STORAGE_KEY);
+        for (const item of guestItems) {
+          if (!item?._id) continue;
+          try {
+            await wishlistApi.add({ productId: item._id });
+          } catch {
+            // Skip unavailable items without interrupting sync.
+          }
+        }
+      }
+
+      if (!active) return;
+      await refreshWishlist();
+    }
+
+    syncAndLoadWishlist().catch(() => {
+      if (active) {
+        setItems([]);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, [token, authLoading]);
 
   const isWishlisted = (productId) => items.some((item) => item._id === productId);

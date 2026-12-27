@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, Search, Heart, ShoppingBag, User } from 'lucide-react';
+import { Menu, Search, Heart, ShoppingBag, User, ShieldCheck } from 'lucide-react';
 import Container from '../ui/Container';
 import Logo from '../ui/Logo';
 import IconButton from '../ui/IconButton';
@@ -32,14 +32,14 @@ function ActionLink({ to, label, badge = 0, children }) {
   );
 }
 
-export default function StoreHeader() {
+export default function StoreHeader({ collections }) {
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { cartCount } = useCart();
+  const { cartCount, drawerOpen, setDrawerOpen } = useCart();
   const { wishlistCount } = useWishlist();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -82,7 +82,7 @@ export default function StoreHeader() {
           <Logo size="sm" className="shrink-0" />
 
           <div className="mx-auto hidden w-full max-w-sm lg:block">
-            <SearchBar />
+            <SearchBar collections={collections} />
           </div>
 
           <div className="ml-auto flex items-center gap-0.5 lg:ml-0">
@@ -96,19 +96,25 @@ export default function StoreHeader() {
             <ActionLink to="/wishlist" label="Wishlist" badge={wishlistCount}>
               <Heart size={20} />
             </ActionLink>
-            <ActionLink to="/cart" label="Cart" badge={cartCount}>
+            <IconButton label="Cart" badge={cartCount} aria-haspopup="dialog" aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(!drawerOpen)}>
               <ShoppingBag size={20} />
-            </ActionLink>
+            </IconButton>
             <ActionLink to={user ? '/profile' : '/login'} label={user ? 'My account' : 'Login'}>
               <User size={20} />
             </ActionLink>
+            {isAdmin && (
+              <ActionLink to="/admin" label="Admin Panel">
+                <ShieldCheck size={20} />
+              </ActionLink>
+            )}
           </div>
         </Container>
 
         {/* Mobile search row */}
         {searchOpen && (
           <div className="border-t border-sand/60 px-4 py-3 lg:hidden">
-            <SearchBar autoFocus onSubmitted={() => setSearchOpen(false)} />
+            <SearchBar collections={collections} autoFocus onSubmitted={() => setSearchOpen(false)} />
           </div>
         )}
 
@@ -129,11 +135,16 @@ export default function StoreHeader() {
             <Link to="/shop?filter=sale" aria-current={activeDestination === '/shop?filter=sale' ? 'page' : undefined} className={cn('font-accent text-sm font-medium transition-colors hover:text-gold-dark', activeDestination === '/shop?filter=sale' ? 'text-gold-dark' : 'text-maroon')}>
               Festive Sale
             </Link>
+            {isAdmin && (
+              <Link to="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
+                Admin Panel
+              </Link>
+            )}
           </Container>
         </nav>
       </div>
 
-      <MobileNav open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <MobileNav collections={collections} open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
   );
 }

@@ -6,7 +6,11 @@ import { cn } from '../../utils/cn';
  * graceful branded gradient fallback if the source fails — so the UI never
  * shows a broken-image icon (important when remote sample images are used).
  */
-export default function SmartImage({ src, alt = '', className, imgClassName, ...props }) {
+export default function SmartImage(props) {
+  return <ImageLoader key={props.src} {...props} />;
+}
+
+function ImageLoader({ src, alt = '', className, imgClassName, ...props }) {
   const [status, setStatus] = useState('loading'); // 'loading' | 'loaded' | 'error'
 
   return (

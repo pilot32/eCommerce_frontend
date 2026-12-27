@@ -12,7 +12,6 @@ import FilterSidebar from './FilterSidebar';
  * @param {object} props.filters
  * @param {(patch: object) => void} props.onChange
  * @param {() => void} props.onClearAll
- * @param {number} props.resultCount
  */
 export default function MobileFilterSheet({
   open,
@@ -20,7 +19,10 @@ export default function MobileFilterSheet({
   filters,
   onChange,
   onClearAll,
-  resultCount,
+  resetSignal = 0,
+  availableColors = [],
+  availableStyles = [],
+  availableSizes = [],
 }) {
   return (
     <Drawer
@@ -30,12 +32,20 @@ export default function MobileFilterSheet({
       title="Filters"
       footer={
         <Button fullWidth onClick={onClose}>
-          {`Show ${resultCount} ${resultCount === 1 ? 'result' : 'results'}`}
+          Show results
         </Button>
       }
     >
       <div className="px-5 py-6">
-        <FilterSidebar filters={filters} onChange={onChange} onClearAll={onClearAll} />
+        <FilterSidebar
+          filters={filters}
+          onChange={onChange}
+          onClearAll={onClearAll}
+          resetSignal={resetSignal}
+          availableColors={availableColors}
+          availableStyles={availableStyles}
+          availableSizes={availableSizes}
+        />
       </div>
     </Drawer>
   );

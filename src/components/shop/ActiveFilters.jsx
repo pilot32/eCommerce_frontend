@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { formatCurrency } from '../../utils/format';
-import { CATEGORIES, SUBCATEGORY_LOOKUP, PRICE_RANGE } from '../../constants/shop';
+import { PRICE_RANGE } from '../../constants/shop';
+import { useCategories } from '../../hooks/useCategories';
 
 /** A single removable filter pill. */
 function Chip({ label, onRemove }) {
@@ -21,19 +22,19 @@ function Chip({ label, onRemove }) {
 }
 
 /**
- * Removable chips summarising every active filter, plus a "Clear all".
+ * Removable chips summarising every active filter.
  * Renders nothing when no filters are applied.
  *
  * @param {object} props
  * @param {object} props.filters
  * @param {(patch: object) => void} props.onChange
- * @param {() => void} props.onClearAll
  */
-export default function ActiveFilters({ filters, onChange, onClearAll, className }) {
+export default function ActiveFilters({ filters, onChange, className }) {
+  const { categories, subcategoryLookup } = useCategories();
   const chips = [];
 
   if (filters.category) {
-    const cat = CATEGORIES.find((c) => c.slug === filters.category);
+    const cat = categories.find((c) => c.slug === filters.category);
     chips.push({
       key: `cat-${filters.category}`,
       label: cat ? cat.name : filters.category,
@@ -43,7 +44,7 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
   }
 
   filters.subcategories.forEach((slug) => {
-    const sub = SUBCATEGORY_LOOKUP[slug];
+    const sub = subcategoryLookup[slug];
     chips.push({
       key: `sub-${slug}`,
       label: sub ? sub.name : slug,
@@ -61,13 +62,16 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
   });
 
   const hasMin = filters.minPrice != null && filters.minPrice > PRICE_RANGE.min;
-  const hasMax = filters.maxPrice != null && filters.maxPrice < PRICE_RANGE.max;
+  const hasMax = filters.maxPrice != null;
   if (hasMin || hasMax) {
-    const min = filters.minPrice != null ? filters.minPrice : PRICE_RANGE.min;
-    const max = filters.maxPrice != null ? filters.maxPrice : PRICE_RANGE.max;
+    const label = hasMin && hasMax
+      ? `${formatCurrency(filters.minPrice)} – ${formatCurrency(filters.maxPrice)}`
+      : hasMin
+        ? `From ${formatCurrency(filters.minPrice)}`
+        : `Up to ${formatCurrency(filters.maxPrice)}`;
     chips.push({
       key: 'price',
-      label: `${formatCurrency(min)} – ${formatCurrency(max)}`,
+      label,
       onRemove: () => onChange({ minPrice: undefined, maxPrice: undefined }),
     });
   }
@@ -80,11 +84,43 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
     });
   }
 
+  if (filters.color) {
+    chips.push({
+      key: 'color',
+      label: `Colour: ${filters.color}`,
+      onRemove: () => onChange({ color: undefined }),
+    });
+  }
+
+  if (filters.style) {
+    chips.push({
+      key: 'style',
+      label: `Style: ${filters.style}`,
+      onRemove: () => onChange({ style: undefined }),
+    });
+  }
+
+  if (filters.minRating != null) {
+    chips.push({
+      key: 'minRating',
+      label: `${filters.minRating}★ & above`,
+      onRemove: () => onChange({ minRating: undefined }),
+    });
+  }
+
   if (filters.search) {
     chips.push({
       key: 'search',
       label: `“${filters.search}”`,
       onRemove: () => onChange({ search: '' }),
+    });
+  }
+
+  if (filters.material) {
+    chips.push({
+      key: 'material',
+      label: filters.material,
+      onRemove: () => onChange({ material: undefined }),
     });
   }
 
@@ -95,13 +131,6 @@ export default function ActiveFilters({ filters, onChange, onClearAll, className
       {chips.map((chip) => (
         <Chip key={chip.key} label={chip.label} onRemove={chip.onRemove} />
       ))}
-      <button
-        type="button"
-        onClick={onClearAll}
-        className="ml-1 font-accent text-sm font-medium text-gold-dark underline-offset-2 transition-colors hover:text-ink hover:underline"
-      >
-        Clear all
-      </button>
     </div>
   );
 }

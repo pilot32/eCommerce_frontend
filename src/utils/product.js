@@ -47,6 +47,14 @@ const getCareInstructions = (raw) => (
   ''
 );
 
+const isRecentProduct = (createdAt, days = 14) => {
+  if (!createdAt) return false;
+  const timestamp = new Date(createdAt).getTime();
+  if (Number.isNaN(timestamp)) return false;
+  const ageMs = Date.now() - timestamp;
+  return ageMs >= 0 && ageMs <= days * 24 * 60 * 60 * 1000;
+};
+
 /**
  * Normalise a raw API product (or partial sample) into the storefront shape,
  * filling sensible defaults so the UI never has to null-check.
@@ -99,8 +107,9 @@ export function normalizeProduct(raw) {
         ? Number(raw.discountedPrice)
         : null,
     images: images.length ? images : [],
-    rating: Number(raw.rating) || 4.6,
-    reviewCount: Number(raw.reviewCount ?? raw.reviews) || 0,
+    rating: Number(raw.reviewCount) > 0 ? Number(raw.averageRating) || 0 : 0,
+    reviewCount: Math.max(0, Number(raw.reviewCount) || 0),
+    sizeStock: Array.isArray(raw.sizeStock) ? raw.sizeStock : undefined,
     sizes: Array.isArray(raw.sizes) ? raw.sizes.filter(Boolean) : [],
     colors: Array.isArray(raw.colors)
       ? raw.colors
@@ -108,8 +117,11 @@ export function normalizeProduct(raw) {
           .map((color) => ({ name: color.name, hex: color.hex || '' }))
       : [],
     stock: raw.stock ?? 12,
+    isActive: raw.isActive !== undefined ? Boolean(raw.isActive) : true,
     featured: Boolean(raw.featured),
-    isNew: Boolean(raw.isNew),
+    newArrival: Boolean(raw.newArrival ?? raw.isNew),
+    isNew: Boolean(raw.newArrival ?? raw.isNew) || isRecentProduct(raw.createdAt, 14),
+    createdAt: raw.createdAt || null,
     style: raw.style || '',
     material: raw.material || '',
     careInstructions: getCareInstructions(raw),
@@ -122,6 +134,12 @@ export function normalizeProduct(raw) {
  * @param {object[]} products
  * @param {object} filters - { category, subcategories[], sizes[], minPrice, maxPrice, inStockOnly, search }
  */
+export function stockForSize(product, size) {
+  return size && Array.isArray(product.sizeStock)
+    ? product.sizeStock.find((entry) => entry.size === size)?.quantity ?? 0
+    : product.stock;
+}
+
 export function filterProducts(products, filters = {}) {
   const {
     category,
@@ -130,23 +148,39 @@ export function filterProducts(products, filters = {}) {
     minPrice,
     maxPrice,
     inStockOnly,
+    saleOnly,
+    color,
+    style,
+    minRating,
     search,
   } = filters;
 
   const query = search ? search.trim().toLowerCase() : '';
+  const colorTarget = color ? color.trim().toLowerCase() : '';
+  const styleTarget = style ? style.trim().toLowerCase() : '';
 
   return products.filter((p) => {
     if (category && p.category !== category) return false;
     if (subcategories.length && !subcategories.includes(p.subcategory)) return false;
-    if (sizes.length && !sizes.some((s) => p.sizes.includes(s))) return false;
+    if (sizes.length && !sizes.some((s) => p.sizes.includes(s) && (!inStockOnly || stockForSize(p, s) > 0))) return false;
     if (inStockOnly && !isInStock(p)) return false;
+    if (saleOnly && getDiscountPercent(p) <= 0) return false;
+    if (colorTarget && !(p.colors || []).some((c) => c.name?.toLowerCase().includes(colorTarget))) {
+      return false;
+    }
+    if (styleTarget && !(p.style || '').toLowerCase().includes(styleTarget)) {
+      return false;
+    }
+    if (minRating != null && (p.rating || 0) < Number(minRating)) {
+      return false;
+    }
 
     const effective = getEffectivePrice(p);
     if (minPrice != null && effective < minPrice) return false;
     if (maxPrice != null && effective > maxPrice) return false;
 
     if (query) {
-      const haystack = `${p.name} ${p.description} ${p.style} ${p.material} ${p.subcategoryName} ${p.categoryName} ${p.tags.join(' ')} ${p.colors.map((color) => color.name).join(' ')}`.toLowerCase();
+      const haystack = `${p.name} ${p.description} ${p.style} ${p.material} ${p.subcategoryName} ${p.categoryName} ${p.tags.join(' ')} ${p.colors.map((c) => c.name).join(' ')}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;
@@ -168,9 +202,16 @@ export function sortProducts(products, sortKey = 'featured') {
     case 'discount':
       return list.sort((a, b) => getDiscountPercent(b) - getDiscountPercent(a));
     case 'newest':
-      return list.sort((a, b) => Number(b.isNew) - Number(a.isNew));
+      return list.sort((a, b) => (
+        (Number(Boolean(b.newArrival)) - Number(Boolean(a.newArrival))) ||
+        ((new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0)) ||
+        (Number(b.isNew) - Number(a.isNew))
+      ));
     case 'featured':
     default:
-      return list.sort((a, b) => Number(b.featured) - Number(a.featured));
+      return list.sort((a, b) => (
+        (Number(b.featured) - Number(a.featured)) ||
+        ((new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0))
+      ));
   }
 }

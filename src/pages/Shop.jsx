@@ -1,5 +1,6 @@
+import { PRODUCTS_PER_PAGE } from '../constants/shop';
 import { useMemo, useState, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal } from 'lucide-react';
 
 import Container from '../components/ui/Container';
@@ -17,9 +18,8 @@ import ActiveFilters from '../components/shop/ActiveFilters';
 
 import { useShopProducts } from '../hooks/useShopProducts';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
-import { getDiscountPercent } from '../utils/product';
+import { useCategories } from '../hooks/useCategories';
 import { pluralize } from '../utils/format';
-import { CATEGORIES, SUBCATEGORY_LOOKUP } from '../constants/shop';
 
 /**
  * Shop — the product listing page. Reads the URL for category / subcategory /
@@ -28,59 +28,100 @@ import { CATEGORIES, SUBCATEGORY_LOOKUP } from '../constants/shop';
  * a single centralised filter object. Infinite scroll loads more on demand.
  */
 export default function Shop() {
+  const { collections = [], sizes = [] } = useOutletContext() ?? {};
   const [searchParams, setSearchParams] = useSearchParams();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const { categories, subcategoryLookup } = useCategories();
+  const [filterResetCount, setFilterResetCount] = useState(0);
 
-  // --- Read the URL into local working values ----------------------------
+  // --- Read the URL into working values ----------------------------------
   const urlCategory = searchParams.get('category') || '';
   const urlSubcategory = searchParams.get('subcategory') || '';
   const urlFilter = searchParams.get('filter') || ''; // "new" | "sale"
   const urlSearch = searchParams.get('search') || '';
   const urlSort = searchParams.get('sort') || '';
+  const urlSizesRaw = searchParams.get('sizes') || '';
+  const urlMinPriceRaw = searchParams.get('minPrice');
+  const urlMaxPriceRaw = searchParams.get('maxPrice');
+  const urlInStock = searchParams.get('inStock') === 'true';
+  const urlColor = searchParams.get('color') || '';
+  const urlStyle = searchParams.get('style') || '';
+  const material = searchParams.get('material') || undefined;
+  const urlDiscount = searchParams.get('discount') === 'true';
+  const urlMinRatingRaw = searchParams.get('minRating');
 
   // filter=new implies the "newest" sort unless the user picked another sort.
   const sort = urlSort || (urlFilter === 'new' ? 'newest' : 'featured');
-  const saleOnly = urlFilter === 'sale';
+  const saleOnly = urlFilter === 'sale' || urlDiscount;
 
-  // --- Local-only filters (size / price / availability live in state) ----
-  const [localFilters, setLocalFilters] = useState({
-    sizes: [],
-    minPrice: undefined,
-    maxPrice: undefined,
-    inStockOnly: false,
-  });
+  const parsedSizes = useMemo(
+    () => (urlSizesRaw ? urlSizesRaw.split(',').filter(Boolean) : []),
+    [urlSizesRaw]
+  );
+  const parsedMinPrice =
+    urlMinPriceRaw != null && urlMinPriceRaw !== '' && !Number.isNaN(Number(urlMinPriceRaw))
+      ? Number(urlMinPriceRaw)
+      : undefined;
+  const parsedMaxPrice =
+    urlMaxPriceRaw != null && urlMaxPriceRaw !== '' && !Number.isNaN(Number(urlMaxPriceRaw))
+      ? Number(urlMaxPriceRaw)
+      : undefined;
+  const parsedMinRating =
+    urlMinRatingRaw != null && urlMinRatingRaw !== '' && !Number.isNaN(Number(urlMinRatingRaw))
+      ? Number(urlMinRatingRaw)
+      : undefined;
 
-  // The full filter object handed to the data hook. URL-derived values are the
-  // source of truth for category/subcategory/search; the rest is local state.
   const filters = useMemo(
     () => ({
       category: urlCategory || undefined,
       subcategories: urlSubcategory ? [urlSubcategory] : [],
-      sizes: localFilters.sizes,
-      minPrice: localFilters.minPrice,
-      maxPrice: localFilters.maxPrice,
-      inStockOnly: localFilters.inStockOnly,
+      sizes: parsedSizes,
+      minPrice: parsedMinPrice,
+      maxPrice: parsedMaxPrice,
+      inStockOnly: urlInStock,
+      color: urlColor || undefined,
+      style: urlStyle || undefined,
+      material,
+      minRating: parsedMinRating,
+      saleOnly,
       search: urlSearch,
     }),
-    [urlCategory, urlSubcategory, urlSearch, localFilters]
+    [
+      urlCategory,
+      urlSubcategory,
+      parsedSizes,
+      parsedMinPrice,
+      parsedMaxPrice,
+      urlInStock,
+      urlColor,
+      urlStyle,
+      material,
+      parsedMinRating,
+      saleOnly,
+      urlSearch,
+    ]
   );
 
-  const { products, total, loading, hasMore, loadMore, loadingMore } = useShopProducts({
+  const {
+    products,
+    total,
+    availableColors,
+    availableStyles,
+    loading,
+    error,
+    retry,
+    hasMore,
+    loadMore,
+    loadingMore,
+  } = useShopProducts({
     filters,
     sort,
   });
 
-  // For the sale view, post-filter the returned products to those on discount.
-  const visibleProducts = useMemo(
-    () => (saleOnly ? products.filter((p) => getDiscountPercent(p) > 0) : products),
-    [products, saleOnly]
-  );
-  const resultCount = saleOnly
-    ? products.filter((p) => getDiscountPercent(p) > 0).length
-    : total;
+  const visibleProducts = products;
+  const resultCount = total;
 
-  // --- URL writers (keep meaningful params shareable) --------------------
-  // Merge a set of param patches; undefined/empty values are removed.
+  // --- URL writers (keep all filters shareable across refresh) ---------
   const writeParams = useCallback(
     (patch) => {
       setSearchParams(
@@ -90,7 +131,7 @@ export default function Shop() {
             if (value === undefined || value === null || value === '') {
               next.delete(key);
             } else {
-              next.set(key, value);
+              next.set(key, String(value));
             }
           });
           return next;
@@ -101,36 +142,51 @@ export default function Shop() {
     [setSearchParams]
   );
 
-  // Centralised change handler used by every filter control. It routes
-  // category/subcategory/search into the URL and everything else into state.
   const handleFilterChange = useCallback(
     (changePatch) => {
       const paramPatch = {};
-      const statePatch = {};
 
       if ('category' in changePatch) {
         paramPatch.category = changePatch.category || undefined;
-        // A category change always clears the (single) subcategory param.
         paramPatch.subcategory = undefined;
       }
       if ('subcategories' in changePatch) {
-        // The URL carries a single subcategory; keep the most recent one.
         const list = changePatch.subcategories;
         paramPatch.subcategory = list && list.length ? list[list.length - 1] : undefined;
       }
       if ('search' in changePatch) {
         paramPatch.search = changePatch.search || undefined;
       }
-      ['sizes', 'minPrice', 'maxPrice', 'inStockOnly'].forEach((key) => {
-        if (key in changePatch) statePatch[key] = changePatch[key];
-      });
+      if ('sizes' in changePatch) {
+        paramPatch.sizes = changePatch.sizes?.length ? changePatch.sizes.join(',') : undefined;
+      }
+      if ('minPrice' in changePatch) {
+        paramPatch.minPrice = changePatch.minPrice != null ? changePatch.minPrice : undefined;
+      }
+      if ('maxPrice' in changePatch) {
+        paramPatch.maxPrice = changePatch.maxPrice != null ? changePatch.maxPrice : undefined;
+      }
+      if ('inStockOnly' in changePatch) {
+        paramPatch.inStock = changePatch.inStockOnly ? 'true' : undefined;
+      }
+      if ('color' in changePatch) {
+        paramPatch.color = changePatch.color || undefined;
+      }
+      if ('style' in changePatch) {
+        paramPatch.style = changePatch.style || undefined;
+      }
+      if ('material' in changePatch) paramPatch.material = changePatch.material || undefined;
+      if ('saleOnly' in changePatch) {
+        paramPatch.discount = changePatch.saleOnly ? 'true' : undefined;
+        if (!changePatch.saleOnly && urlFilter === 'sale') paramPatch.filter = undefined;
+      }
+      if ('minRating' in changePatch) {
+        paramPatch.minRating = changePatch.minRating != null ? changePatch.minRating : undefined;
+      }
 
       if (Object.keys(paramPatch).length) writeParams(paramPatch);
-      if (Object.keys(statePatch).length) {
-        setLocalFilters((prev) => ({ ...prev, ...statePatch }));
-      }
     },
-    [writeParams]
+    [writeParams, urlFilter]
   );
 
   const handleSortChange = useCallback(
@@ -139,29 +195,33 @@ export default function Shop() {
   );
 
   const clearAll = useCallback(() => {
-    setLocalFilters({
-      sizes: [],
-      minPrice: undefined,
-      maxPrice: undefined,
-      inStockOnly: false,
-    });
-    // Drop every filter param but preserve an active text search if present.
+    setFilterResetCount((c) => c + 1);
     writeParams({
       category: undefined,
       subcategory: undefined,
       filter: undefined,
       sort: undefined,
+      search: undefined,
+      sizes: undefined,
+      minPrice: undefined,
+      maxPrice: undefined,
+      inStock: undefined,
+      color: undefined,
+      style: undefined,
+      material: undefined,
+      discount: undefined,
+      minRating: undefined,
     });
   }, [writeParams]);
 
   // --- Infinite scroll sentinel -----------------------------------------
-  const sentinelRef = useInfiniteScroll(loadMore, { enabled: hasMore && !saleOnly });
+  const sentinelRef = useInfiniteScroll(loadMore, { enabled: hasMore && !error && !loading });
 
   // --- Heading + breadcrumb derived from context -------------------------
   const categoryName = urlCategory
-    ? CATEGORIES.find((c) => c.slug === urlCategory)?.name
+    ? categories.find((c) => c.slug === urlCategory)?.name
     : null;
-  const subcategoryName = urlSubcategory ? SUBCATEGORY_LOOKUP[urlSubcategory]?.name : null;
+  const subcategoryName = urlSubcategory ? subcategoryLookup[urlSubcategory]?.name : null;
 
   let title = 'Shop All';
   if (urlFilter === 'new') title = 'New Arrivals';
@@ -186,17 +246,13 @@ export default function Shop() {
       {/* Page header */}
       <header className="mt-5 animate-fade-up">
         <h1 className="font-heading text-3xl text-ink sm:text-4xl">{title}</h1>
-        <p className="mt-2 text-ink-soft">
-          {loading
-            ? 'Loading our latest pieces…'
-            : `${pluralize(resultCount, 'product')} to explore`}
-        </p>
+        {error && <p className="mt-2 text-ink-soft">Our collection is temporarily unavailable.</p>}
       </header>
 
       {/* Toolbar */}
       <div className="mt-6 flex items-center justify-between gap-4 border-y border-sand/70 py-3">
         <p className="font-accent text-sm text-ink-mute">
-          {loading ? '—' : pluralize(resultCount, 'result')}
+          {loading || error ? '—' : pluralize(resultCount, 'result')}
         </p>
         <div className="flex items-center gap-3">
           <SortDropdown value={sort} onChange={handleSortChange} />
@@ -215,7 +271,6 @@ export default function Shop() {
       <ActiveFilters
         filters={filters}
         onChange={handleFilterChange}
-        onClearAll={clearAll}
         className="mt-4"
       />
 
@@ -227,27 +282,48 @@ export default function Shop() {
               filters={filters}
               onChange={handleFilterChange}
               onClearAll={clearAll}
+              resetSignal={filterResetCount}
+              availableColors={availableColors}
+              availableStyles={availableStyles}
+              availableSizes={sizes}
             />
           </div>
         </aside>
 
         <div className="min-w-0 flex-1">
           {loading ? (
-            <ProductGridSkeleton count={9} />
+            <ProductGridSkeleton count={PRODUCTS_PER_PAGE} />
+          ) : error ? (
+            <div role="alert">
+              <EmptyState
+                icon="RefreshCw"
+                title="Unable to load products"
+                description="We couldn’t reach our collection. Please try again."
+                actionLabel="Try Again"
+                onAction={retry}
+              />
+            </div>
           ) : visibleProducts.length === 0 ? (
             <EmptyState
               icon="SearchX"
               title="No products found"
-              description="Try adjusting your filters or search."
+              description={urlSearch ? 'Try a different search or explore an in-stock collection.' : 'Try adjusting your filters.'}
               actionLabel="Clear Filters"
               onAction={clearAll}
+              secondary={urlSearch && collections.length > 0 && (
+                <nav aria-label="In-stock collections" className="flex flex-wrap justify-center gap-3">
+                  {collections.slice(0, 4).map(({ label, to }) => (
+                    <Link key={to} to={to} className="rounded-btn border border-sand px-3 py-2 text-sm text-ink hover:border-gold">{label}</Link>
+                  ))}
+                </nav>
+              )}
             />
           ) : (
             <>
               <ProductGrid products={visibleProducts} />
 
-              {/* Infinite scroll sentinel + feedback (not used in sale view) */}
-              {!saleOnly && <div ref={sentinelRef} aria-hidden="true" className="h-px" />}
+              {/* Infinite scroll sentinel + feedback */}
+              <div ref={sentinelRef} aria-hidden="true" className="h-px" />
 
               {loadingMore && (
                 <div className="flex items-center justify-center gap-3 py-10 text-ink-mute">
@@ -256,7 +332,7 @@ export default function Shop() {
                 </div>
               )}
 
-              {(saleOnly || !hasMore) && visibleProducts.length > 0 && (
+              {!hasMore && visibleProducts.length > 0 && (
                 <p className="py-10 text-center font-accent text-sm text-ink-mute">
                   You have reached the end
                 </p>
@@ -273,7 +349,10 @@ export default function Shop() {
         filters={filters}
         onChange={handleFilterChange}
         onClearAll={clearAll}
-        resultCount={resultCount}
+        resetSignal={filterResetCount}
+        availableColors={availableColors}
+        availableStyles={availableStyles}
+        availableSizes={sizes}
       />
     </Container>
   );

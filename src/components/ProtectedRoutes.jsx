@@ -1,23 +1,21 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PageLoader from './ui/PageLoader';
 
 export default function ProtectedRoute({ children, adminOnly = false, customerOnly = false }) {
   const { user, token, loading, isAdmin } = useAuth();
+  const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <p className="text-gray-500">Loading...</p>
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
   if (!token || !user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
   }
 
   if (adminOnly && !isAdmin) {
-    return <Navigate to="/customer" replace />;
+    return <Navigate to="/" replace />;
   }
 
   if (customerOnly && isAdmin) {

@@ -7,11 +7,11 @@ export const BRAND = {
   name: 'Wornora',
   tagline: 'by keerti',
   description:
-    'Handcrafted Indian ethnic women’s fashion — sarees, lehengas, kurtis and jewellery that celebrate your desi heritage.',
+    'Indian fashion and jewellery for women, from printed kurtis and floral tops to statement earrings and rings.',
   phone: '+91 98765 43210',
-  email: 'care@wornora.in',
+  email: 'care@wornora.com',
   addressLine: '12 Heritage Lane, Jaipur, Rajasthan 302001',
-  year: 2024,
+  year: 2026,
 };
 
 /** Rotating announcement-bar messages. */
@@ -34,8 +34,8 @@ export const PRIMARY_NAV = [
 export const USPS = [
   {
     icon: 'Sparkles',
-    title: 'Handcrafted with Love',
-    description: 'Every piece is crafted by skilled Indian artisans using time-honoured techniques.',
+    title: 'Festive & Everyday Style',
+    description: 'Discover printed kurtis, floral tops and jewellery for everyday wear and special occasions.',
   },
   {
     icon: 'Truck',
@@ -57,31 +57,22 @@ export const USPS = [
 /** Footer link columns. */
 export const FOOTER_LINKS = {
   Shop: [
-    { label: 'New Arrivals', to: '/shop?filter=new' },
-    { label: 'Sarees', to: '/shop?category=clothing&subcategory=sarees' },
-    { label: 'Lehengas', to: '/shop?category=clothing&subcategory=lehengas' },
-    { label: 'Jewellery', to: '/shop?category=jewellery' },
-    { label: 'Festive Edit', to: '/shop?filter=sale' },
+    { label: 'All Products', to: '/shop' },
+    { label: 'Offers & Coupons', to: '/offers' },
   ],
   'Customer Care': [
     { label: 'Contact Us', to: '/contact' },
-    { label: 'Shipping & Returns', to: '/contact' },
-    { label: 'Track Order', to: '/profile' },
-    { label: 'Size Guide', to: '/contact' },
-    { label: 'FAQs', to: '/contact' },
+    { label: 'Track Order', to: '/track-order' },
+    { label: 'Shipping & Returns', to: '/shipping-returns' },
+    { label: 'Size Guide', to: '/size-guide' },
+    { label: 'FAQs', to: '/faqs' },
   ],
   Company: [
     { label: 'About Wornora', to: '/about' },
-    { label: 'Our Artisans', to: '/about' },
-    { label: 'Sustainability', to: '/about' },
-    { label: 'Careers', to: '/about' },
+    { label: 'Privacy Policy', to: '/privacy-policy' },
+    { label: 'Terms & Conditions', to: '/terms' },
   ],
 };
 
 /** Social links — lucide icon names. */
-export const SOCIAL_LINKS = [
-  { label: 'Instagram', icon: 'Instagram', href: 'https://instagram.com' },
-  { label: 'Facebook', icon: 'Facebook', href: 'https://facebook.com' },
-  { label: 'Youtube', icon: 'Youtube', href: 'https://youtube.com' },
-  { label: 'Twitter', icon: 'Twitter', href: 'https://twitter.com' },
-];
+export const SOCIAL_LINKS = [];

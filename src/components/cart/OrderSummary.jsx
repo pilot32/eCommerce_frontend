@@ -2,7 +2,9 @@ import { ShoppingBag, ShieldCheck, RefreshCcw } from 'lucide-react';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import CouponInput from './CouponInput';
+import FreeShippingProgress from './FreeShippingProgress';
 import { formatCurrency } from '../../utils/format';
+import { FREE_DELIVERY_THRESHOLD } from '../../constants/sampleData';
 
 /**
  * Sticky order summary card — totals breakdown, coupon entry,
@@ -13,17 +15,26 @@ export default function OrderSummary({
   subtotal,
   coupon,
   shippingQuote,
+  shippingPolicy,
+  isCheckout = false,
   shippingLoading = false,
   paymentMethod = 'COD',
   onPaymentMethodChange,
   onApplyCoupon,
+  onRemoveCoupon,
   onCheckout,
   checkoutLabel = 'Proceed to Checkout',
   checkoutDisabled = false,
 }) {
   const discount = coupon?.discount || 0;
-  const subtotalAfterDiscount = subtotal - discount;
+  const subtotalAfterDiscount = Math.max(subtotal - discount, 0);
   const deliveryFee = shippingQuote?.deliveryCharge;
+  const shippingFee = shippingQuote?.recommendedCourier?.shippingFee;
+  const codFee = shippingQuote?.recommendedCourier?.codFee || 0;
+  const freeShippingThreshold = shippingQuote?.freeShippingThreshold ?? shippingPolicy?.freeShippingThreshold ?? FREE_DELIVERY_THRESHOLD;
+  const remainingForFreeShipping = Math.max(Math.round((freeShippingThreshold - subtotalAfterDiscount) * 100) / 100, 0);
+  const baseFees = shippingPolicy ? Object.values(shippingPolicy.standardBaseFees) : [45, 115];
+  const baseFeeRange = `${formatCurrency(Math.min(...baseFees))}–${formatCurrency(Math.max(...baseFees))}`;
   const grandTotal = subtotalAfterDiscount + (deliveryFee || 0);
 
   return (
@@ -46,20 +57,39 @@ export default function OrderSummary({
         )}
 
         <div className="flex items-center justify-between">
-          <dt className="text-ink-soft">Delivery Fee</dt>
+          <dt className="text-ink-soft">
+            {codFee > 0 ? 'Shipping Fee' : 'Delivery Fee'}
+          </dt>
           <dd className="font-semibold">
             {shippingLoading ? (
               <span className="text-ink-soft">Calculating...</span>
             ) : deliveryFee === undefined ? (
-              <span className="text-ink-soft">Enter delivery address</span>
-            ) : deliveryFee === 0 ? (
+              remainingForFreeShipping > 0
+                ? <span className="text-ink-soft">{baseFeeRange} base</span>
+                : <span className="text-teal">FREE</span>
+            ) : (shippingFee ?? deliveryFee) === 0 ? (
               <span className="text-teal">FREE</span>
             ) : (
-              <span className="text-ink">{formatCurrency(deliveryFee)}</span>
+              <span className="text-ink">{formatCurrency(shippingFee ?? deliveryFee)}</span>
             )}
           </dd>
         </div>
+
+        {codFee > 0 && (
+          <div className="flex items-center justify-between">
+            <dt className="text-ink-soft">Cash on Delivery Fee</dt>
+            <dd className="font-semibold text-ink">{formatCurrency(codFee)}</dd>
+          </div>
+        )}
       </dl>
+
+      <FreeShippingProgress subtotal={subtotalAfterDiscount} threshold={freeShippingThreshold} />
+
+      {deliveryFee === undefined && remainingForFreeShipping > 0 && (
+        <p className="mt-3 text-xs text-ink-soft">
+          Base rate depends on your pincode. Add {formatCurrency(shippingPolicy?.extraHalfKgFee ?? 20)} per extra 500 g above 500 g.
+        </p>
+      )}
 
       {shippingQuote?.isEstimated && (
         <p className="mt-3 rounded-input bg-gold-glow px-3 py-2 text-xs text-ink-soft">
@@ -71,13 +101,13 @@ export default function OrderSummary({
 
       {/* Grand total */}
       <div className="flex items-baseline justify-between">
-        <span className="font-heading text-lg text-ink">Grand Total</span>
+        <span className="font-heading text-lg text-ink">{deliveryFee === undefined ? 'Subtotal after discounts' : 'Grand Total'}</span>
         <span className="font-accent text-xl font-semibold text-ink">
           {formatCurrency(grandTotal)}
         </span>
       </div>
 
-      <fieldset className="mt-5">
+      {isCheckout && <fieldset className="mt-5">
         <legend className="font-accent text-sm font-semibold text-ink">Payment Method</legend>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
@@ -98,11 +128,11 @@ export default function OrderSummary({
         {paymentMethod === 'RAZORPAY' && (
           <p className="mt-2 text-xs text-ink-mute">Razorpay Test Mode: no real money is charged.</p>
         )}
-      </fieldset>
+      </fieldset>}
 
       {/* Coupon */}
       <div className="mt-5">
-        <CouponInput onApply={onApplyCoupon} applied={coupon} />
+        <CouponInput onApply={onApplyCoupon} onRemove={onRemoveCoupon} applied={coupon} />
       </div>
 
       {/* Checkout */}

@@ -1,4 +1,5 @@
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 import Container from '../components/ui/Container';
 import Section from '../components/ui/Section';
 import Breadcrumb from '../components/ui/Breadcrumb';
@@ -47,7 +48,22 @@ function ProductDetailsSkeleton() {
  */
 export default function ProductDetails() {
   const { id } = useParams();
-  const { product, related, loading, error } = useProduct(id);
+  const { hash } = useLocation();
+  const { product, related, loading, error, refreshProduct } = useProduct(id);
+  const [activeTab, setActiveTab] = useState(hash === '#reviews' ? 'reviews' : 'description');
+  const tabsRef = useRef(null);
+
+  useEffect(() => {
+    if (hash === '#reviews' && !loading && product) {
+      setActiveTab('reviews');
+      tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [hash, loading, product]);
+
+  const handleViewReviews = () => {
+    setActiveTab('reviews');
+    tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   if (loading) {
     return (
@@ -58,14 +74,16 @@ export default function ProductDetails() {
   }
 
   if (error || !product) {
+    const unavailable = error && error.message !== 'not-found';
     return (
       <Container className="py-10 sm:py-14">
         <EmptyState
           icon="PackageX"
-          title="Product not found"
-          description="This piece may no longer be available."
-          actionLabel="Continue Shopping"
-          actionTo="/shop"
+          title={unavailable ? 'Unable to load product' : 'Product not found'}
+          description={unavailable ? 'Please try again in a moment.' : 'This piece may no longer be available.'}
+          actionLabel={unavailable ? 'Try Again' : 'Continue Shopping'}
+          actionTo={unavailable ? undefined : '/shop'}
+          onAction={unavailable ? () => window.location.reload() : undefined}
         />
       </Container>
     );
@@ -87,12 +105,18 @@ export default function ProductDetails() {
         <Breadcrumb items={breadcrumbItems} className="mb-8" />
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-          <ProductGallery product={product} />
-          <ProductInfo product={product} />
+          <ProductGallery key={`gallery-${product._id}`} product={product} />
+          <ProductInfo key={`info-${product._id}`} product={product} onViewReviews={handleViewReviews} />
         </div>
 
-        <div className="mt-12 sm:mt-16">
-          <ProductTabs product={product} />
+        <div ref={tabsRef} id="reviews" className="mt-12 sm:mt-16 scroll-mt-24">
+          <ProductTabs
+            key={`tabs-${product._id}`}
+            product={product}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            onReviewsChanged={refreshProduct}
+          />
         </div>
       </Container>
 

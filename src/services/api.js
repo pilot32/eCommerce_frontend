@@ -76,6 +76,9 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
+    if (error?.response?.status === 401 && error?.config?.headers?.Authorization) {
+      window.dispatchEvent(new CustomEvent('wornora:unauthorized'));
+    }
     return Promise.reject(error);
   }
 );

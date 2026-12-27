@@ -5,4 +5,5 @@ export const paymentApi = {
     headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
   }),
   verifyRazorpayPayment: (data) => api.post('/payments/razorpay/verify', data),
+  cancelRazorpayOrder: (data) => api.post('/payments/razorpay/cancel', data),
 };

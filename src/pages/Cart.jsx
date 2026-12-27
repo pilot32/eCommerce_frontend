@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import Container from '../components/ui/Container';
 import Breadcrumb from '../components/ui/Breadcrumb';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
+import { Skeleton } from '../components/ui/Skeleton';
 import CartItem from '../components/cart/CartItem';
 import OrderSummary from '../components/cart/OrderSummary';
 import { useCart } from '../context/CartContext';
@@ -23,48 +24,87 @@ import { getCartItemKey } from '../utils/cart';
  * summary. Owns the applied-coupon state and the (mock) checkout flow.
  */
 export default function Cart() {
-  const { cart, clearCart, refreshCart, cartCount, cartTotal, coupon, applyCoupon } = useCart();
-  const { token } = useAuth();
+  const { cart, loading: cartLoading, clearCart, refreshCart, cartCount, cartTotal, coupon, applyCoupon, removeCoupon } = useCart();
+  const { token, loading: authLoading } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const [defaultAddress, setDefaultAddress] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isCheckout = searchParams.get('step') === 'checkout';
+  const checkoutHeading = useRef(null);
+  const [shippingPolicy, setShippingPolicy] = useState(null);
+  const [addresses, setAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [useSeparateBilling, setUseSeparateBilling] = useState(false);
+  const [billingAddressId, setBillingAddressId] = useState('');
+  const [deliveryNotes, setDeliveryNotes] = useState('');
   const [addressLoading, setAddressLoading] = useState(false);
-  const [shippingQuote, setShippingQuote] = useState(null);
+  const [quotedShipping, setQuotedShipping] = useState(null);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState('');
   const [placingOrder, setPlacingOrder] = useState(false);
   const checkoutAttemptRef = useRef(null);
   const [paymentMethod, setPaymentMethod] = useState('COD');
-  const defaultAddressId = defaultAddress?._id;
-  const cartQuoteKey = cart.map((item) => `${item._id}:${item.quantity}:${item.priceAddition || item.price}`).join('|');
+  const selectedAddress = addresses.find((addr) => addr._id === selectedAddressId) || null;
+  const activeAddressId = selectedAddress?._id || '';
+  const quoteKey = JSON.stringify([activeAddressId, paymentMethod, coupon?.code, coupon?.discount, cartTotal,
+    cart.map((item) => [getCartItemKey(item), item.quantity])]);
+  const shippingQuote = isCheckout && quotedShipping?.key === quoteKey ? quotedShipping.quote : null;
 
   useEffect(() => {
-    if (!token || cart.length === 0) {
-      setDefaultAddress(null);
+    let active = true;
+    shippingApi.getPolicy().then(({ data }) => {
+      if (active) setShippingPolicy(data);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (isCheckout && !authLoading && !cartLoading && cart.length > 0) checkoutHeading.current?.focus();
+  }, [isCheckout, authLoading, cartLoading, cart.length]);
+
+  useEffect(() => {
+    if (!isCheckout || !token || cart.length === 0) {
+      setAddresses([]);
+      setSelectedAddressId('');
+      setBillingAddressId('');
       return;
     }
 
     let active = true;
-    const loadDefaultAddress = async () => {
+    const loadAddresses = async () => {
       setAddressLoading(true);
       try {
-        const response = await addressApi.getDefault();
-        if (active) setDefaultAddress(response.data.address || response.data || null);
-      } catch (err) {
-        if (active) setDefaultAddress(null);
+        const response = await addressApi.getAll();
+        const list = response.data?.addresses || response.data || [];
+        const normalizedList = Array.isArray(list) ? list : [];
+        if (!active) return;
+        setAddresses(normalizedList);
+        const preferred = normalizedList.find((addr) => addr.isDefault) || normalizedList[0] || null;
+        setSelectedAddressId((prev) =>
+          normalizedList.some((addr) => addr._id === prev) ? prev : preferred?._id || ''
+        );
+        setBillingAddressId((prev) =>
+          normalizedList.some((addr) => addr._id === prev) ? prev : preferred?._id || ''
+        );
+      } catch {
+        if (active) {
+          setAddresses([]);
+          setSelectedAddressId('');
+        }
       } finally {
         if (active) setAddressLoading(false);
       }
     };
 
-    loadDefaultAddress();
+    loadAddresses();
     return () => { active = false; };
-  }, [token, cart.length]);
+  }, [isCheckout, token, cart.length]);
 
   useEffect(() => {
-    if (!token || !defaultAddressId || !cartQuoteKey) {
-      setShippingQuote(null);
+    if (!isCheckout || !token || !activeAddressId || cart.length === 0) {
+      setQuotedShipping(null);
       setShippingError('');
+      setShippingLoading(false);
       return;
     }
 
@@ -74,13 +114,13 @@ export default function Cart() {
       setShippingError('');
       try {
         const response = await shippingApi.getQuote({
-          shippingAddressId: defaultAddressId,
+          shippingAddressId: activeAddressId,
           paymentMethod,
         });
-        if (active) setShippingQuote(response.data);
+        if (active) setQuotedShipping({ key: quoteKey, quote: response.data });
       } catch (err) {
         if (active) {
-          setShippingQuote(null);
+          setQuotedShipping(null);
           setShippingError(err.response?.data?.message || 'Delivery charges could not be calculated');
         }
       } finally {
@@ -90,7 +130,7 @@ export default function Cart() {
 
     loadShippingQuote();
     return () => { active = false; };
-  }, [token, defaultAddressId, cartQuoteKey, coupon?.code, coupon?.discount, paymentMethod]);
+  }, [isCheckout, token, activeAddressId, quoteKey, paymentMethod, cart.length]);
 
   const handleApplyCoupon = async (code) => {
     try {
@@ -98,6 +138,15 @@ export default function Cart() {
       addToast(`${result.code} applied`, 'success');
     } catch (err) {
       addToast(err.response?.data?.message || err.message || 'Invalid coupon code', 'error');
+    }
+  };
+
+  const handleRemoveCoupon = async () => {
+    try {
+      await removeCoupon();
+      addToast('Coupon removed', 'info');
+    } catch (err) {
+      addToast(err.response?.data?.message || 'Could not remove coupon', 'error');
     }
   };
 
@@ -113,26 +162,51 @@ export default function Cart() {
 
     if (!token) {
       addToast('Please sign in to place your order', 'error');
-      navigate('/login');
+      navigate('/login', { state: { from: '/cart?step=checkout' } });
       return;
     }
 
-    if (!defaultAddress?._id) {
-      addToast('Add a default delivery address before checkout', 'error');
+    const invalidItem = cart.find(
+      (item) =>
+        item.isActive === false ||
+        item.stock === 0 ||
+        (item.stock != null && item.quantity > item.stock) ||
+        (item.sizes?.length > 0 && !item.selectedSize)
+    );
+    if (invalidItem) {
+      addToast(`Please resolve the availability or size issue for ${invalidItem.name} before checkout`, 'error');
+      return;
+    }
+
+    if (!selectedAddress?._id) {
+      addToast('Add a delivery address before checkout', 'error');
       navigate('/profile?tab=addresses');
       return;
     }
 
-    const checkoutRequestId = crypto.randomUUID();
+    if (!shippingQuote || shippingLoading) return;
+
+    const checkoutRequestId = typeof crypto?.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     checkoutAttemptRef.current = checkoutRequestId;
     setPlacingOrder(true);
+    let pendingRazorpayOrderId = null;
+    const cleanNotes = deliveryNotes.trim();
+    const orderPayload = {
+      shippingAddressId: selectedAddress._id,
+      ...(useSeparateBilling && billingAddressId && billingAddressId !== selectedAddress._id
+        ? { billingAddressId }
+        : {}),
+      ...(cleanNotes ? { deliveryNotes: cleanNotes } : {}),
+    };
     try {
       let order;
 
       if (paymentMethod === 'COD') {
         const response = await orderApi.create(
           {
-            shippingAddressId: defaultAddress._id,
+            ...orderPayload,
             paymentMethod: 'COD',
           },
           checkoutRequestId,
@@ -141,10 +215,11 @@ export default function Cart() {
       } else {
         await loadRazorpayCheckout();
         const paymentOrderResponse = await paymentApi.createRazorpayOrder(
-          { shippingAddressId: defaultAddress._id },
+          orderPayload,
           checkoutRequestId,
         );
         const paymentOrder = paymentOrderResponse.data;
+        pendingRazorpayOrderId = paymentOrder.orderId;
         const paymentResult = await openRazorpayCheckout({
           key: paymentOrder.keyId,
           amount: paymentOrder.amount,
@@ -170,14 +245,39 @@ export default function Cart() {
 
       await refreshCart();
       addToast(`Order ${order.orderNumber || ''} placed successfully`, 'success');
-      navigate('/profile?tab=orders');
+      navigate(order?._id ? `/orders/${order._id}` : '/profile?tab=orders');
     } catch (err) {
+      if (err?.isRazorpayAborted && pendingRazorpayOrderId) {
+        await paymentApi.cancelRazorpayOrder({
+          orderId: pendingRazorpayOrderId,
+          reason: err.message,
+        }).catch(() => {});
+      }
       addToast(err.response?.data?.message || err.message || 'Could not place order', 'error');
     } finally {
       checkoutAttemptRef.current = null;
       setPlacingOrder(false);
     }
   };
+
+  // ---- Loading state (prevent empty-cart flash on reload) ----
+  if (authLoading || (token && cartLoading)) {
+    return (
+      <Container className="py-10 sm:py-14">
+        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Cart' }]} className="mb-6" />
+        <h1 className="font-heading text-3xl text-ink sm:text-4xl">Your Cart</h1>
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3" aria-busy="true" aria-label="Loading cart">
+          <div className="space-y-4 lg:col-span-2">
+            <Skeleton className="h-32 w-full rounded-card" />
+            <Skeleton className="h-32 w-full rounded-card" />
+          </div>
+          <div className="lg:col-span-1">
+            <Skeleton className="h-80 w-full rounded-card" />
+          </div>
+        </div>
+      </Container>
+    );
+  }
 
   // ---- Empty state ----
   if (cart.length === 0) {
@@ -208,7 +308,9 @@ export default function Cart() {
           <p className="font-accent text-xs uppercase tracking-[0.2em] text-gold-dark">
             Shopping Bag
           </p>
-          <h1 className="mt-1 font-heading text-3xl text-ink sm:text-4xl">Your Cart</h1>
+          <h1 ref={checkoutHeading} tabIndex={-1} className="mt-1 font-heading text-3xl text-ink sm:text-4xl">
+            {isCheckout ? 'Checkout' : 'Your Cart'}
+          </h1>
           <p className="mt-1 text-ink-soft">{pluralize(cartCount, 'item')} in your cart</p>
         </div>
       </header>
@@ -228,11 +330,11 @@ export default function Cart() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <button
               type="button"
-              onClick={() => navigate('/shop')}
+              onClick={() => isCheckout ? setSearchParams({}) : navigate('/shop')}
               className="inline-flex h-11 items-center gap-2 font-accent text-sm font-semibold text-ink transition-colors hover:text-gold-dark"
             >
               <ArrowLeft size={16} />
-              Continue shopping
+              {isCheckout ? 'Back to cart' : 'Continue shopping'}
             </button>
 
             <button
@@ -249,32 +351,105 @@ export default function Cart() {
         {/* Summary */}
         <aside className="lg:col-span-1">
           <div className="lg:sticky lg:top-28">
-            <div className="mb-4 rounded-card border border-sand bg-white p-4 shadow-soft">
-              <p className="font-accent text-xs uppercase tracking-[0.18em] text-gold-dark">
-                Delivery Address
-              </p>
+            {isCheckout && <div className="mb-4 rounded-card border border-sand bg-white p-4 shadow-soft">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-accent text-xs uppercase tracking-[0.18em] text-gold-dark">
+                  Delivery Address
+                </p>
+                {token && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/profile?tab=addresses')}
+                    className="font-accent text-xs font-semibold text-gold-dark hover:text-ink"
+                  >
+                    Manage
+                  </button>
+                )}
+              </div>
               {!token ? (
                 <div className="mt-2">
                   <p className="text-sm text-ink-soft">
-                    Sign in to use saved addresses and place a COD order.
+                    Sign in to use saved addresses and place your order.
                   </p>
-                  <Button to="/login" className="mt-3">Sign In</Button>
+                  <Button to="/login" state={{ from: '/cart?step=checkout' }} className="mt-3">Sign In</Button>
                 </div>
               ) : addressLoading ? (
-                <p className="mt-2 text-sm text-ink-soft">Loading address...</p>
-              ) : defaultAddress ? (
-                <div className="mt-2 text-sm text-ink-soft">
-                  <p className="font-medium text-ink">{defaultAddress.fullName}</p>
-                  <p>{defaultAddress.addressLine1}</p>
-                  {defaultAddress.addressLine2 && <p>{defaultAddress.addressLine2}</p>}
-                  <p>
-                    {defaultAddress.city}, {defaultAddress.state} {defaultAddress.postalCode}
-                  </p>
-                  <p className="mt-1 text-ink-mute">{defaultAddress.phone}</p>
-                  {shippingLoading && <p className="mt-3 text-xs text-ink-mute">Calculating delivery charges...</p>}
-                  {shippingError && <p className="mt-3 text-xs text-maroon">{shippingError}</p>}
+                <p className="mt-2 text-sm text-ink-soft">Loading addresses...</p>
+              ) : selectedAddress ? (
+                <div className="mt-2 space-y-2 text-sm text-ink-soft">
+                  {addresses.length > 1 && (
+                    <select
+                      aria-label="Select delivery address"
+                      value={selectedAddressId}
+                      onChange={(e) => setSelectedAddressId(e.target.value)}
+                      className="w-full rounded-input border border-sand bg-cream px-3 py-2 text-sm text-ink focus:border-gold focus:outline-none"
+                    >
+                      {addresses.map((addr) => (
+                        <option key={addr._id} value={addr._id}>
+                          {addr.fullName} — {addr.addressLine1}, {addr.city} ({addr.postalCode})
+                          {addr.isDefault ? ' [Default]' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div>
+                    <p className="font-medium text-ink">{selectedAddress.fullName}</p>
+                    <p>{selectedAddress.addressLine1}</p>
+                    {selectedAddress.addressLine2 && <p>{selectedAddress.addressLine2}</p>}
+                    <p>
+                      {selectedAddress.city}, {selectedAddress.state} {selectedAddress.postalCode}
+                    </p>
+                    <p className="mt-1 text-ink-mute">{selectedAddress.phone}</p>
+                  </div>
+
+                  {addresses.length > 1 && (
+                    <div className="border-t border-sand/60 pt-2">
+                      <label className="flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={useSeparateBilling}
+                          onChange={(e) => setUseSeparateBilling(e.target.checked)}
+                          className="accent-gold-dark"
+                        />
+                        Use a different billing address
+                      </label>
+                      {useSeparateBilling && (
+                        <select
+                          aria-label="Select billing address"
+                          value={billingAddressId}
+                          onChange={(e) => setBillingAddressId(e.target.value)}
+                          className="mt-2 w-full rounded-input border border-sand bg-cream px-3 py-2 text-sm text-ink focus:border-gold focus:outline-none"
+                        >
+                          {addresses.map((addr) => (
+                            <option key={addr._id} value={addr._id}>
+                              {addr.fullName} — {addr.addressLine1}, {addr.city}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="border-t border-sand/60 pt-2">
+                    <label htmlFor="delivery-notes" className="block text-xs text-ink-mute mb-1">
+                      Delivery instructions (optional)
+                    </label>
+                    <textarea
+                      id="delivery-notes"
+                      rows={2}
+                      maxLength={500}
+                      value={deliveryNotes}
+                      onChange={(e) => setDeliveryNotes(e.target.value)}
+                      placeholder="Landmark, call before arrival, or gift note..."
+                      className="w-full rounded-input border border-sand bg-cream px-3 py-2 text-xs text-ink placeholder:text-ink-mute focus:border-gold focus:outline-none"
+                    />
+                  </div>
+
+                  {shippingLoading && <p className="pt-1 text-xs text-ink-mute">Calculating delivery charges...</p>}
+                  {shippingError && <p className="pt-1 text-xs text-maroon">{shippingError}</p>}
                   {shippingQuote?.recommendedCourier && (
-                    <p className="mt-3 text-xs text-teal">
+                    <p className="pt-1 text-xs text-teal">
                       {shippingQuote.recommendedCourier.courierName} · estimated delivery in{' '}
                       {shippingQuote.recommendedCourier.estimatedDeliveryDays.min}–{shippingQuote.recommendedCourier.estimatedDeliveryDays.max} days
                     </p>
@@ -283,29 +458,32 @@ export default function Cart() {
               ) : (
                 <div className="mt-2">
                   <p className="text-sm text-ink-soft">
-                    Add a default address before placing your COD order.
+                    Add a delivery address before placing your order.
                   </p>
                   <button
                     type="button"
                     onClick={() => navigate('/profile?tab=addresses')}
                     className="mt-2 font-accent text-sm font-semibold text-gold-dark hover:text-ink"
                   >
-                    Manage addresses
+                    Add address
                   </button>
                 </div>
               )}
-            </div>
+            </div>}
             <OrderSummary
               subtotal={cartTotal}
               coupon={coupon}
               shippingQuote={shippingQuote}
+              shippingPolicy={shippingPolicy}
+              isCheckout={isCheckout}
               shippingLoading={shippingLoading}
               paymentMethod={paymentMethod}
               onPaymentMethodChange={setPaymentMethod}
               onApplyCoupon={handleApplyCoupon}
-              onCheckout={handleCheckout}
-              checkoutLabel={placingOrder ? 'Processing Order...' : paymentMethod === 'COD' ? 'Place COD Order' : 'Pay Online (Test)'}
-              checkoutDisabled={placingOrder || addressLoading || shippingLoading || Boolean(token && defaultAddress && !shippingQuote)}
+              onRemoveCoupon={handleRemoveCoupon}
+              onCheckout={isCheckout ? handleCheckout : () => setSearchParams({ step: 'checkout' })}
+              checkoutLabel={isCheckout ? (placingOrder ? 'Processing Order…' : 'Place Order') : 'Proceed to Checkout'}
+              checkoutDisabled={isCheckout && (placingOrder || addressLoading || shippingLoading || !token || !shippingQuote)}
             />
           </div>
         </aside>

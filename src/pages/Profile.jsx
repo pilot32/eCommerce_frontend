@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { User, Package, Heart, MapPin, LogOut, ArrowRight } from 'lucide-react';
+import { User, Package, Heart, MapPin, LogOut, ArrowRight, ShieldCheck } from 'lucide-react';
 import Container from '../components/ui/Container';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -13,7 +13,6 @@ import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useToast } from '../context/ToastContext';
 import { orderApi } from '../services/orderApi';
-import { SAMPLE_USER } from '../constants/sampleData';
 import { pluralize } from '../utils/format';
 import { cn } from '../utils/cn';
 
@@ -30,7 +29,7 @@ const TABS = [
  * always reviewable even when no one is signed in.
  */
 export default function Profile() {
-  const { user, token, logout } = useAuth();
+  const { user, token, logout, isAdmin } = useAuth();
   const { items, wishlistCount } = useWishlist();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -43,7 +42,7 @@ export default function Profile() {
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
 
-  const displayUser = user || SAMPLE_USER;
+  const displayUser = user;
 
   useEffect(() => {
     const requestedTab = searchParams.get('tab');
@@ -52,29 +51,25 @@ export default function Profile() {
     }
   }, [searchParams]);
 
+  const fetchOrders = useCallback(async () => {
+    if (!token) return;
+    setOrdersLoading(true);
+    try {
+      const response = await orderApi.getMine();
+      const list = response.data.orders || response.data || [];
+      setOrders(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setOrders([]);
+      addToast(err.response?.data?.message || 'Could not load orders', 'error');
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, [token, addToast]);
+
   useEffect(() => {
     if (!token || activeTab !== 'orders') return;
-
-    let active = true;
-    const loadOrders = async () => {
-      setOrdersLoading(true);
-      try {
-        const response = await orderApi.getMine();
-        const list = response.data.orders || response.data || [];
-        if (active) setOrders(Array.isArray(list) ? list : []);
-      } catch (err) {
-        if (active) {
-          setOrders([]);
-          addToast(err.response?.data?.message || 'Could not load orders', 'error');
-        }
-      } finally {
-        if (active) setOrdersLoading(false);
-      }
-    };
-
-    loadOrders();
-    return () => { active = false; };
-  }, [token, activeTab]);
+    fetchOrders();
+  }, [token, activeTab, fetchOrders]);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId);
@@ -94,13 +89,13 @@ export default function Profile() {
           My Account
         </p>
         <h1 className="mt-2 font-heading text-3xl text-ink sm:text-4xl">
-          Hello, {displayUser.name?.split(' ')[0] || 'there'}
+          Hello, {displayUser?.name?.split(' ')[0] || 'there'}
         </h1>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
         {/* Side / top navigation */}
-        <nav aria-label="Account sections" className="lg:sticky lg:top-24 lg:self-start">
+        <nav aria-label="Account sections" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <ul className="flex gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
             {TABS.map((tab) => {
               const TabIcon = tab.icon;
@@ -125,6 +120,19 @@ export default function Profile() {
                 </li>
               );
             })}
+            {isAdmin && (
+              <li className="shrink-0">
+                <Button
+                  to="/admin"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ShieldCheck size={16} />}
+                  className="h-11 w-full justify-start"
+                >
+                  Admin Panel
+                </Button>
+              </li>
+            )}
             <li className="shrink-0 lg:mt-2 lg:border-t lg:border-sand/70 lg:pt-2">
               <button
                 type="button"
@@ -143,7 +151,12 @@ export default function Profile() {
           {activeTab === 'profile' && <ProfileInfo user={displayUser} />}
 
           {activeTab === 'orders' && (
-            <OrderHistory orders={orders} loading={ordersLoading} signedIn={Boolean(token)} />
+            <OrderHistory
+              orders={orders}
+              loading={ordersLoading}
+              signedIn={Boolean(token)}
+              onOrderUpdated={fetchOrders}
+            />
           )}
 
           {activeTab === 'wishlist' && (

@@ -1,3 +1,4 @@
+import { stockForSize } from '../../utils/product';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Heart, RefreshCw, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
@@ -7,6 +8,7 @@ import Rating from '../ui/Rating';
 import PriceTag from '../ui/PriceTag';
 import QuantityStepper from '../ui/QuantityStepper';
 import Badge from '../ui/Badge';
+import SizeGuideModal from './SizeGuideModal';
 import { isInStock } from '../../utils/product';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -24,7 +26,7 @@ const REASSURANCE = [
  * wishlist actions, and a reassurance block. Receives the product and owns
  * only the local buying-intent state (selected colour/size/quantity).
  */
-export default function ProductInfo({ product, className }) {
+export default function ProductInfo({ product, onViewReviews, className }) {
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
@@ -33,13 +35,17 @@ export default function ProductInfo({ product, className }) {
   const colors = product.colors || [];
   const sizes = product.sizes || [];
   const isJewellery = product.category === 'jewellery';
-  const inStock = isInStock(product);
-  const maxQty = Math.min(product.stock || 10, 10) || 10;
 
   const [selectedColor, setSelectedColor] = useState(colors[0]?.name || '');
   // Jewellery is one-size, so pre-select it; clothing must be chosen explicitly.
   const [selectedSize, setSelectedSize] = useState(isJewellery ? sizes[0] || '' : '');
   const [quantity, setQuantity] = useState(1);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+
+  const available = stockForSize(product, selectedSize);
+  const inStock = isInStock(product) && available > 0;
+  const maxQty = Math.max(1, Math.min(available, 10));
+  const sizeNote = selectedSize && Array.isArray(product.sizeStock) ? ` in ${selectedSize}` : '';
 
   const wished = isWishlisted(product._id);
 
@@ -54,7 +60,7 @@ export default function ProductInfo({ product, className }) {
       return false;
     }
     try {
-      await addToCart(product, quantity, { selectedSize, selectedColor });
+      await addToCart(product, Math.min(quantity, maxQty), { selectedSize, selectedColor });
       return true;
     } catch (err) {
       addToast(err.response?.data?.message || 'Could not add item to cart', 'error');
@@ -93,7 +99,20 @@ export default function ProductInfo({ product, className }) {
 
       {/* Rating */}
       <div className="mt-3">
-        <Rating value={product.rating} count={product.reviewCount} size={16} />
+        {onViewReviews ? (
+          <button
+            type="button"
+            onClick={onViewReviews}
+            className="inline-flex items-center gap-2 rounded-btn text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+          >
+            <Rating value={product.rating} count={product.reviewCount} size={16} />
+            <span className="font-accent text-xs font-medium text-gold-dark underline-offset-2 hover:underline">
+              {product.reviewCount > 0 ? 'Read reviews' : 'Reviews'}
+            </span>
+          </button>
+        ) : (
+          <Rating value={product.rating} count={product.reviewCount} size={16} />
+        )}
       </div>
 
       {/* Price */}
@@ -143,8 +162,8 @@ export default function ProductInfo({ product, className }) {
                     )}
                   >
                     <span
-                      className="h-7 w-7 rounded-full border border-ink/10"
-                      style={{ backgroundColor: color.hex }}
+                      className="h-7 w-7 rounded-full border border-ink/15"
+                      style={{ backgroundColor: color.hex || '#d8cfc2' }}
                     />
                     {isSelected && (
                       <Check
@@ -161,6 +180,12 @@ export default function ProductInfo({ product, className }) {
         </div>
       )}
 
+      <div className="mb-3" role="status">
+        <Badge variant={inStock ? 'soft' : 'outOfStock'}>
+          {!inStock ? `Out of Stock${sizeNote}` : available <= 5 ? `Only ${available} left${sizeNote}` : `In Stock${sizeNote}`}
+        </Badge>
+      </div>
+
       {/* Size selector */}
       {sizes.length > 0 && (
         <div className="mb-6">
@@ -171,7 +196,7 @@ export default function ProductInfo({ product, className }) {
             {!isJewellery && (
               <button
                 type="button"
-                onClick={() => addToast('Size guide coming soon', 'info')}
+                onClick={() => setSizeGuideOpen(true)}
                 className="font-accent text-xs font-medium text-gold-dark underline-offset-2 transition-colors hover:text-ink hover:underline"
               >
                 Size guide
@@ -185,7 +210,10 @@ export default function ProductInfo({ product, className }) {
                 <li key={size}>
                   <button
                     type="button"
-                    onClick={() => setSelectedSize(size)}
+                    onClick={() => {
+                      setSelectedSize(size);
+                      setQuantity((value) => Math.min(value, Math.max(1, stockForSize(product, size))));
+                    }}
                     aria-pressed={isSelected}
                     className={cn(
                       'inline-flex h-11 min-w-[2.75rem] items-center justify-center rounded-btn border px-4 font-accent text-sm font-semibold transition-all duration-200',
@@ -195,7 +223,7 @@ export default function ProductInfo({ product, className }) {
                         : 'border-sand bg-cream text-ink hover:border-gold-dark'
                     )}
                   >
-                    {size}
+                    {size}{stockForSize(product, size) === 0 ? ' · Sold out' : ''}
                   </button>
                 </li>
               );
@@ -210,21 +238,14 @@ export default function ProductInfo({ product, className }) {
           <p className="mb-3 font-accent text-sm font-semibold text-ink">Quantity</p>
           <QuantityStepper value={quantity} onChange={setQuantity} min={1} max={maxQty} />
         </div>
-        {inStock ? (
-          product.stock != null && product.stock <= 5 && (
-            <Badge variant="soft">Only {product.stock} left</Badge>
-          )
-        ) : (
-          <Badge variant="outOfStock">Out of Stock</Badge>
-        )}
       </div>
 
       {/* Action row */}
-      <div className="sticky bottom-3 z-20 -mx-4 border-y border-sand/70 bg-ivory/95 p-4 shadow-card backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-sand/70 bg-ivory/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-card backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+        <div className="flex flex-row items-center gap-2 sm:gap-3">
         <Button
-          size="lg"
-          className="flex-1"
+          size="md"
+          className="h-11 flex-1 px-3 text-sm sm:h-12 sm:px-6 sm:text-base"
           disabled={!inStock}
           leftIcon={<ShoppingBag size={18} />}
           onClick={handleAddToCart}
@@ -232,25 +253,23 @@ export default function ProductInfo({ product, className }) {
           Add to Cart
         </Button>
         <Button
-          size="lg"
+          size="md"
           variant="secondary"
-          className="flex-1"
+          className="h-11 flex-1 px-3 text-sm sm:h-12 sm:px-6 sm:text-base"
           disabled={!inStock}
           onClick={handleBuyNow}
         >
           Buy Now
         </Button>
         <Button
-          size="lg"
+          size="md"
           variant="outline"
           aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
           aria-pressed={wished}
-          className="sm:w-12 sm:flex-none sm:px-0"
+          className="h-11 w-11 flex-none px-0 sm:h-12 sm:w-12"
           onClick={handleWishlist}
           leftIcon={<Heart size={18} className={cn(wished && 'fill-maroon text-maroon')} />}
-        >
-          <span className="sm:hidden">{wished ? 'Wishlisted' : 'Add to Wishlist'}</span>
-        </Button>
+        />
         </div>
       </div>
 
@@ -265,6 +284,13 @@ export default function ProductInfo({ product, className }) {
           </li>
         ))}
       </ul>
+
+      <SizeGuideModal
+        open={sizeGuideOpen}
+        onClose={() => setSizeGuideOpen(false)}
+        productName={product.name}
+        style={product.style}
+      />
     </div>
   );
 }

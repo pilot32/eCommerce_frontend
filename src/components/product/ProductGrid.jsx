@@ -1,3 +1,4 @@
+import { PRODUCT_GRID_CLASSES } from '../../constants/shop';
 import { cn } from '../../utils/cn';
 import ProductCard from './ProductCard';
 
@@ -7,7 +8,7 @@ import ProductCard from './ProductCard';
  */
 export default function ProductGrid({ products = [], className }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4 xl:gap-6', className)}>
+    <div className={cn(PRODUCT_GRID_CLASSES, className)}>
       {products.map((product, i) => (
         <div
           key={product._id}

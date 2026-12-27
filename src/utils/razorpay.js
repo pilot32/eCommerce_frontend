@@ -26,12 +26,18 @@ export const openRazorpayCheckout = (options) => new Promise((resolve, reject) =
     ...options,
     handler: resolve,
     modal: {
-      ondismiss: () => reject(new Error('Payment cancelled')),
+      ondismiss: () => {
+        const err = new Error('Payment cancelled');
+        err.isRazorpayAborted = true;
+        reject(err);
+      },
     },
   });
 
   checkout.on('payment.failed', (response) => {
-    reject(new Error(response.error?.description || 'Razorpay payment failed'));
+    const err = new Error(response.error?.description || 'Razorpay payment failed');
+    err.isRazorpayAborted = true;
+    reject(err);
   });
   checkout.open();
 });
