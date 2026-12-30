@@ -20,6 +20,7 @@ import { slugify } from './format';
 /** Price the customer actually pays. */
 export function getEffectivePrice(product) {
   if (!product) return 0;
+  if (product.storefrontPricing) return product.storefrontPricing.price;
   return product.discountedPrice != null && product.discountedPrice > 0
     ? product.discountedPrice
     : product.price;
@@ -27,11 +28,14 @@ export function getEffectivePrice(product) {
 
 /** Discount percentage for a product (0 when none). */
 export function getDiscountPercent(product) {
-  if (!product || product.discountedPrice == null) return 0;
-  const { price, discountedPrice } = product;
-  if (discountedPrice <= 0 || discountedPrice >= price) return 0;
-  return Math.round(((price - discountedPrice) / price) * 100);
+  if (!product) return 0;
+  const regular = getRegularPrice(product);
+  const effective = getEffectivePrice(product);
+  if (effective <= 0 || effective >= regular) return 0;
+  return Math.round(((regular - effective) / regular) * 100);
 }
+
+export const getRegularPrice = (product) => product.storefrontPricing?.originalPrice ?? product.price;
 
 export function isInStock(product) {
   return product?.stock == null ? true : product.stock > 0;
@@ -110,6 +114,7 @@ export function normalizeProduct(raw) {
     rating: Number(raw.reviewCount) > 0 ? Number(raw.averageRating) || 0 : 0,
     reviewCount: Math.max(0, Number(raw.reviewCount) || 0),
     variants: raw.variants || [],
+    storefrontPricing: raw.storefrontPricing,
     imageAlt: raw.imageAlt || "",
     metaTitle: raw.metaTitle || "",
     metaDescription: raw.metaDescription || "",
@@ -145,8 +150,12 @@ export function findProductVariant(product, size, color) {
 export function productForSelection(product, size, color) {
   const variant = findProductVariant(product, size, color);
   if (!variant) return product;
+  const pricing = product.storefrontPricing?.selections?.find(
+    (row) => row.size === (size || '') && row.color === (color || '')
+  );
   return {
     ...product,
+    ...(pricing ? { storefrontPricing: { ...product.storefrontPricing, ...pricing, onCampaign: Boolean(pricing.sale) } } : {}),
     ...(variant.price != null ? { price: variant.price, discountedPrice: null } : {}),
     ...(variant.image ? { images: [variant.image, ...product.images.filter((url) => url !== variant.image)] } : {}),
   };
@@ -186,7 +195,7 @@ export function filterProducts(products, filters = {}) {
     if (subcategories.length && !subcategories.includes(p.subcategory)) return false;
     if (sizes.length && !sizes.some((s) => p.sizes.includes(s) && (!inStockOnly || stockForSize(p, s) > 0))) return false;
     if (inStockOnly && !isInStock(p)) return false;
-    if (saleOnly && getDiscountPercent(p) <= 0) return false;
+    if (saleOnly && getDiscountPercent(p) <= 0 && !p.storefrontPricing?.onCampaign) return false;
     if (colorTarget && !(p.colors || []).some((c) => c.name?.toLowerCase().includes(colorTarget))) {
       return false;
     }

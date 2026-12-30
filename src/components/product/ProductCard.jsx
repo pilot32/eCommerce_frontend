@@ -68,7 +68,9 @@ export default function ProductCard({ product, className }) {
           />
 
           <div className="absolute left-3 top-3 flex flex-col gap-1.5">
-            {discount > 0 && <Badge variant="sale">{discount}% OFF</Badge>}
+            {product.storefrontPricing?.onCampaign
+              ? <Badge variant="sale">Sale</Badge>
+              : discount > 0 && <Badge variant="sale">{discount}% OFF</Badge>}
             {product.isNew && <Badge variant="new">New</Badge>}
           </div>
 

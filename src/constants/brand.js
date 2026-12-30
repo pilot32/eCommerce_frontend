@@ -25,6 +25,7 @@ export const ANNOUNCEMENTS = [
 export const PRIMARY_NAV = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
+  { label: 'Sale', to: '/sale' },
   { label: 'New Arrivals', to: '/shop?filter=new' },
   { label: 'Clothing', to: '/shop?category=clothing' },
   { label: 'Jewellery', to: '/shop?category=jewellery' },
@@ -58,6 +59,7 @@ export const USPS = [
 export const FOOTER_LINKS = {
   Shop: [
     { label: 'All Products', to: '/shop' },
+    { label: 'Sale', to: '/sale' },
     { label: 'Offers & Coupons', to: '/offers' },
   ],
   'Customer Care': [

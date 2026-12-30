@@ -11,6 +11,7 @@ const navItems = [
   { path: '/admin/categories', label: 'Categories', icon: categoriesIcon },
   { path: '/admin/subcategories', label: 'Subcategories', icon: categoriesIcon },
   { path: '/admin/products', label: 'Products', icon: productsIcon },
+  { path: '/admin/sales', label: 'Sales', icon: couponIcon },
   { path: '/admin/orders', label: 'Orders', icon: productsIcon },
   { path: '/admin/returns', label: 'Returns & Refunds', icon: productsIcon },
   { path: '/admin/inventory', label: 'Inventory', icon: productsIcon },

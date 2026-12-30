@@ -41,14 +41,17 @@ export default function Cart() {
   const [quotedShipping, setQuotedShipping] = useState(null);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState('');
+  const [quoteRevision, setQuoteRevision] = useState(0);
+  const [priceNotice, setPriceNotice] = useState('');
   const [placingOrder, setPlacingOrder] = useState(false);
   const checkoutAttemptRef = useRef(null);
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const selectedAddress = addresses.find((addr) => addr._id === selectedAddressId) || null;
   const activeAddressId = selectedAddress?._id || '';
-  const quoteKey = JSON.stringify([activeAddressId, paymentMethod, coupon?.code, coupon?.discount, cartTotal,
+  const quoteKey = JSON.stringify([activeAddressId, paymentMethod, coupon?.code, coupon?.discount, cartTotal, quoteRevision,
     cart.map((item) => [getCartItemKey(item), item.quantity])]);
   const shippingQuote = isCheckout && quotedShipping?.key === quoteKey ? quotedShipping.quote : null;
+  const quotedItems = new Map((shippingQuote?.itemPrices || []).map((item) => [getCartItemKey(item), item]));
 
   useEffect(() => {
     let active = true;
@@ -185,6 +188,7 @@ export default function Cart() {
     }
 
     if (!shippingQuote || shippingLoading) return;
+    setPriceNotice('');
 
     const checkoutRequestId = typeof crypto?.randomUUID === 'function'
       ? crypto.randomUUID()
@@ -195,6 +199,7 @@ export default function Cart() {
     const cleanNotes = deliveryNotes.trim();
     const orderPayload = {
       shippingAddressId: selectedAddress._id,
+      ...(shippingQuote.pricingKey ? { expectedPricingKey: shippingQuote.pricingKey } : {}),
       ...(useSeparateBilling && billingAddressId && billingAddressId !== selectedAddress._id
         ? { billingAddressId }
         : {}),
@@ -247,6 +252,12 @@ export default function Cart() {
       addToast(`Order ${order.orderNumber || ''} placed successfully`, 'success');
       navigate(order?._id ? `/orders/${order._id}` : '/profile?tab=orders');
     } catch (err) {
+      if (err.response?.status === 409 && err.response?.data?.message?.startsWith('Prices or discounts changed')) {
+        setPriceNotice(err.response.data.message);
+        setQuoteRevision((value) => value + 1);
+        await refreshCart().catch(() => {});
+        return;
+      }
       if (err?.isRazorpayAborted && pendingRazorpayOrderId) {
         await paymentApi.cancelRazorpayOrder({
           orderId: pendingRazorpayOrderId,
@@ -319,11 +330,14 @@ export default function Cart() {
         {/* Items */}
         <section className="lg:col-span-2" aria-label="Cart items">
           <ul className="space-y-4">
-            {cart.map((item) => (
-              <li key={getCartItemKey(item)}>
-                <CartItem item={item} />
-              </li>
-            ))}
+            {cart.map((item) => {
+              const key = getCartItemKey(item);
+              const quoted = quotedItems.get(key);
+              const displayItem = quoted?.quantity === item.quantity && quoted.originalPrice !== undefined
+                ? { ...item, storefrontPricing: quoted }
+                : item;
+              return <li key={key}><CartItem item={displayItem} /></li>;
+            })}
           </ul>
 
           {/* Cart actions */}
@@ -470,9 +484,10 @@ export default function Cart() {
                 </div>
               )}
             </div>}
+            {isCheckout && priceNotice && <p role="status" className="mb-3 rounded-input border border-maroon/30 p-3 text-sm text-maroon">{priceNotice}</p>}
             <OrderSummary
-              subtotal={cartTotal}
-              coupon={coupon}
+              subtotal={shippingQuote?.subtotal ?? cartTotal}
+              coupon={coupon && { ...coupon, discount: shippingQuote?.discount ?? coupon.discount }}
               shippingQuote={shippingQuote}
               shippingPolicy={shippingPolicy}
               isCheckout={isCheckout}

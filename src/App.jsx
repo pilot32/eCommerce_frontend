@@ -15,6 +15,7 @@ import AdminLayout from './layout/AdminLayout';
 // Pages are code-split so each route loads on demand.
 const Home = lazy(() => import('./pages/Home'));
 const Shop = lazy(() => import('./pages/Shop'));
+const SaleCollection = lazy(() => import('./pages/SaleCollection'));
 const ProductDetails = lazy(() => import('./pages/ProductDetails'));
 const Cart = lazy(() => import('./pages/Cart'));
 const Wishlist = lazy(() => import('./pages/Wishlist'));
@@ -36,6 +37,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Categories = lazy(() => import('./pages/Categories'));
 const Subcategories = lazy(() => import('./pages/Subcategories'));
 const Products = lazy(() => import('./pages/Products'));
+const Sales = lazy(() => import('./pages/Sales'));
 const Coupons = lazy(() => import('./pages/Coupons'));
 const Customers = lazy(() => import('./pages/Customers'));
 const Reviews = lazy(() => import('./pages/Reviews'));
@@ -63,6 +65,7 @@ function App() {
                   <Route element={<StoreLayout />}>
                     <Route index element={<Home />} />
                     <Route path="shop" element={<Shop />} />
+                    <Route path="sale" element={<SaleCollection />} />
                     <Route path="product/:id" element={<ProductDetails />} />
                     <Route path="cart" element={<Cart />} />
                     <Route path="wishlist" element={<Wishlist />} />
@@ -116,6 +119,7 @@ function App() {
                     <Route path="categories" element={<Categories />} />
                     <Route path="subcategories" element={<Subcategories />} />
                     <Route path="products" element={<Products />} />
+                    <Route path="sales" element={<Sales />} />
                     <Route path="coupons" element={<Coupons />} />
                     <Route path="customers" element={<Customers />} />
                     <Route path="reviews" element={<Reviews />} />

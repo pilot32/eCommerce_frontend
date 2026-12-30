@@ -7,9 +7,7 @@ import { CATEGORIES } from '../constants/shop';
 /**
  * Single source of truth for the product catalogue.
  *
- * Tries the real backend once and caches the promise (so navigating between
- * pages doesn't refetch). Failures are surfaced and evicted from the cache so
- * retrying can recover; an empty successful response still means no products.
+ * Reuses recent requests while allowing scheduled prices to refresh.
  */
 const cache = new Map();
 
@@ -17,7 +15,8 @@ const cacheKey = (params) => JSON.stringify(params || {});
 
 export function loadCatalogResult({ force = false, params = {} } = {}) {
   const key = cacheKey(params);
-  if (cache.has(key) && !force) return cache.get(key);
+  const cached = cache.get(key);
+  if (cached && !force && cached.expiresAt > Date.now()) return cached.request;
 
   const request = productApi
     .getCustomerAll({ limit: 100, ...params })
@@ -38,11 +37,11 @@ export function loadCatalogResult({ force = false, params = {} } = {}) {
       return { products, pagination };
     })
     .catch((err) => {
-      if (cache.get(key) === request) cache.delete(key);
+      if (cache.get(key)?.request === request) cache.delete(key);
       throw err;
     });
 
-  cache.set(key, request);
+  cache.set(key, { request, expiresAt: Date.now() + 30_000 });
   return request;
 }
 

@@ -1,6 +1,6 @@
 import { cn } from '../../utils/cn';
 import { formatCurrency } from '../../utils/format';
-import { getEffectivePrice, getDiscountPercent } from '../../utils/product';
+import { getEffectivePrice, getDiscountPercent, getRegularPrice } from '../../utils/product';
 
 const SIZES = {
   sm: { cur: 'text-base', orig: 'text-xs' },
@@ -13,7 +13,8 @@ const SIZES = {
  */
 export default function PriceTag({ product, size = 'md', showDiscount = true, className }) {
   const effective = getEffectivePrice(product);
-  const hasDiscount = product.discountedPrice != null && product.discountedPrice < product.price;
+  const regular = getRegularPrice(product);
+  const hasDiscount = effective > 0 && effective < regular;
   const pct = getDiscountPercent(product);
   const s = SIZES[size] || SIZES.md;
 
@@ -23,7 +24,7 @@ export default function PriceTag({ product, size = 'md', showDiscount = true, cl
         {formatCurrency(effective)}
       </span>
       {hasDiscount && (
-        <span className={cn('text-ink-mute line-through', s.orig)}>{formatCurrency(product.price)}</span>
+        <span className={cn('text-ink-mute line-through', s.orig)}>{formatCurrency(regular)}</span>
       )}
       {hasDiscount && showDiscount && pct > 0 && (
         <span className={cn('font-accent font-semibold text-maroon', s.orig)}>{pct}% OFF</span>

@@ -35,7 +35,7 @@ export default function OrderSummary({
   const remainingForFreeShipping = Math.max(Math.round((freeShippingThreshold - subtotalAfterDiscount) * 100) / 100, 0);
   const baseFees = shippingPolicy ? Object.values(shippingPolicy.standardBaseFees) : [45, 115];
   const baseFeeRange = `${formatCurrency(Math.min(...baseFees))}–${formatCurrency(Math.max(...baseFees))}`;
-  const grandTotal = subtotalAfterDiscount + (deliveryFee || 0);
+  const grandTotal = shippingQuote?.grandTotal ?? subtotalAfterDiscount + (deliveryFee || 0);
 
   return (
     <Card className="p-5 sm:p-6">
