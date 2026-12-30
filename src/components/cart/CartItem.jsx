@@ -25,7 +25,7 @@ export default function CartItem({ item, compact = false, onProductClick }) {
 
   const productLink = `/product/${item._id}`;
   const lineTotal = getEffectivePrice(item) * item.quantity;
-  const stock = stockForSize(item, item.selectedSize);
+  const stock = stockForSize(item, item.selectedSize, item.selectedColor);
   const isUnavailable = item.isActive === false || stock === 0;
   const maxQty = stock > 0 ? Math.min(stock, 10) : 1;
 

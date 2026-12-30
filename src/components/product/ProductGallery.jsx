@@ -23,7 +23,7 @@ export default function ProductGallery({ product, className }) {
           <SmartImage
             key={active}
             src={images[active]}
-            alt={`${product.name} — view ${active + 1}`}
+            alt={active === 0 && product.imageAlt ? product.imageAlt : `${product.name} — view ${active + 1}`}
             className="aspect-[4/5] w-full animate-fade-in"
           />
         </div>

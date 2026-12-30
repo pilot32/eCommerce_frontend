@@ -18,7 +18,9 @@ export function useStockedCollections() {
         for (const product of products) {
           if (!product.isActive || product.stock <= 0 || !product.category) continue;
           product.sizes.forEach((size) => {
-            if (!product.sizeStock || product.sizeStock.some((entry) => entry.size === size && entry.quantity > 0)) sizes.add(size);
+            if (product.variants?.length
+              ? product.variants.some((row) => row.size === size && row.stock > 0)
+              : !product.sizeStock || product.sizeStock.some((entry) => entry.size === size && entry.quantity > 0)) sizes.add(size);
           });
           if (product.material) materials.add(product.material);
           product.colors.forEach(({ name, hex }) => colors.set(name, hex));

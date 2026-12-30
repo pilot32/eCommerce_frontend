@@ -267,10 +267,7 @@ export default function ProductTabs({
             aria-labelledby="tab-description"
             className="animate-fade-in"
           >
-            <p className="max-w-prose leading-relaxed text-ink-soft">
-              {product.description ||
-                'A thoughtfully crafted piece from the Wornora collection, made to celebrate timeless Indian elegance.'}
-            </p>
+            <ProductDescription text={product.description} className="max-w-prose space-y-2 leading-relaxed text-ink-soft" />
             <dl className="mt-6 max-w-md">
               <Spec label="Material" value={<AttributeValue>{product.material}</AttributeValue>} />
               <Spec label="Category" value={product.categoryName} />
@@ -530,3 +527,4 @@ export default function ProductTabs({
     </div>
   );
 }
+import ProductDescription from './ProductDescription';

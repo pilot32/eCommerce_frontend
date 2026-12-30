@@ -48,6 +48,7 @@ const AuditLogs = lazy(() => import('./pages/AuditLogs'));
 const CategoryBanners = lazy(() => import('./pages/CategoryBanners'));
 const HeroSlides = lazy(() => import('./pages/HeroSlides'));
 const PromoBanners = lazy(() => import('./pages/PromoBanners'));
+const AuthSlides = lazy(() => import('./pages/AuthSlides'));
 
 function App() {
   return (
@@ -128,6 +129,7 @@ function App() {
                     <Route path="category-banners" element={<CategoryBanners />} />
                     <Route path="hero-slides" element={<HeroSlides />} />
                     <Route path="promo-banners" element={<PromoBanners />} />
+                    <Route path="auth-slides" element={<AuthSlides />} />
                     <Route path="*" element={<Navigate to="/admin" replace />} />
                   </Route>
                 </Routes>

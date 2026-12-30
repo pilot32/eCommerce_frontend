@@ -5,30 +5,30 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Logo from '../components/ui/Logo';
 import Input from '../components/ui/Input';
+import PasswordInput from '../components/ui/PasswordInput';
 import Button from '../components/ui/Button';
-import SmartImage from '../components/ui/SmartImage';
 import GoogleSignIn from '../components/GoogleSignIn';
-import editorialPhoto from '../assets/editorial/login-floral-top.jpg';
+import AuthSlidePanel from '../components/auth/AuthSlidePanel';
 import PageLoader from '../components/ui/PageLoader';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Standalone, brand-styled sign-in page (rendered outside StoreLayout).
- * Uses a two-step Email OTP flow backed by /api/auth/request-otp and /api/auth/verify-otp.
- * If the email has no account yet, reveals a Full name field inline so the user can
- * register and receive their OTP in the same flow.
- */
 export default function Login() {
-  const { token, user, loading: authLoading, requestOtp, verifyOtp, signInWithGoogle, isAdmin } = useAuth();
+  const {
+    token, user, loading: authLoading, requestOtp, verifyOtp, signInWithPassword, signInWithGoogle, isAdmin,
+  } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const requestedFrom = location.state?.from;
+  const from = location.state?.from;
+  const requestedFrom = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : null;
+  const adminSignIn = Boolean(requestedFrom?.startsWith('/admin'));
 
+  const [method, setMethod] = useState('code');
   const [step, setStep] = useState('email'); // 'email' | 'otp'
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [needsName, setNeedsName] = useState(false);
   const [code, setCode] = useState('');
@@ -36,6 +36,7 @@ export default function Login() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const usesPassword = !adminSignIn && method === 'password';
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -94,11 +95,11 @@ export default function Login() {
         Boolean(resData?.requiresName) ||
         /name is required/i.test(msg);
 
-      if (requiresName) {
+      if (requiresName && adminSignIn) {
         setNeedsName(true);
-        const promptMsg = 'No account found for this email. Enter your full name below to create an account and receive your verification code.';
-        setError(promptMsg);
-        addToast('Please enter your full name to create your account.', 'info');
+        setError('Enter your full name to receive your verification code.');
+      } else if (requiresName) {
+        setError('No account found for this email. Use “Create an account” below to get started.');
       } else {
         setError(msg);
         addToast(msg, 'error');
@@ -106,6 +107,35 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handlePasswordSignIn = async (e) => {
+    e.preventDefault();
+    setError('');
+    const errors = {};
+    if (!EMAIL_PATTERN.test(email.trim())) errors.email = 'Please enter a valid email address.';
+    if (!password) errors.password = 'Enter your password.';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length || loading) return;
+
+    setLoading(true);
+    try {
+      await signInWithPassword({ email: email.trim(), password });
+      setPassword('');
+      addToast('Welcome back!', 'success');
+      navigate(requestedFrom || '/', { replace: true });
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Unable to sign in. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const changeMethod = (nextMethod) => {
+    setMethod(nextMethod);
+    setError('');
+    setFieldErrors({});
+    setPassword('');
   };
 
   const handleVerifyOtp = async (e) => {
@@ -160,19 +190,7 @@ export default function Login() {
 
   return (
     <main className="min-h-screen bg-ivory lg:grid lg:grid-cols-2">
-      <aside className="hidden flex-col items-start justify-center gap-6 border-r border-sand bg-cream p-10 lg:flex xl:p-14">
-        <Logo size="lg" />
-        <figure className="w-full max-w-xl border border-sand bg-ivory p-3">
-          <SmartImage
-            src={editorialPhoto}
-            alt="Wornora’s white floral corset top"
-            className="aspect-[4/5] max-h-[65svh] w-full"
-            imgClassName="object-center"
-            loading="eager"
-          />
-          <figcaption className="px-1 pt-3 font-heading text-lg text-maroon">White Floral Corset Top</figcaption>
-        </figure>
-      </aside>
+      <AuthSlidePanel />
 
       {/* Form panel */}
       <section className="flex min-h-screen flex-col px-6 py-10 sm:px-10 lg:px-14">
@@ -197,7 +215,9 @@ export default function Login() {
             </h1>
             <p className="mt-2 text-sm text-ink-mute">
               {step === 'email'
-                ? 'Enter your email address to receive a 6-digit verification code.'
+                ? (usesPassword
+                  ? 'Enter your email address and password.'
+                  : 'Enter your email address to receive a 6-digit verification code.')
                 : `Enter the 6-digit code sent to ${email.trim()}.`}
             </p>
 
@@ -210,15 +230,33 @@ export default function Login() {
               </div>
             )}
 
-            {step === 'email' && <GoogleSignIn onCredential={handleGoogleSignIn} />}
+            {step === 'email' && !adminSignIn && (
+              <>
+                <div role="group" aria-label="Sign-in method" className="mt-6 grid grid-cols-2 gap-2">
+                  {['code', 'password'].map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      disabled={loading}
+                      aria-pressed={method === option}
+                      onClick={() => changeMethod(option)}
+                      className="rounded-input border border-maroon/30 px-3 py-2 text-sm font-semibold text-maroon aria-pressed:bg-maroon aria-pressed:text-white"
+                    >
+                      {option === 'code' ? 'Email code' : 'Password'}
+                    </button>
+                  ))}
+                </div>
+                <GoogleSignIn onCredential={handleGoogleSignIn} />
+              </>
+            )}
             {step === 'email' ? (
-              <form onSubmit={handleRequestOtp} className="mt-6 space-y-5" noValidate>
+              <form onSubmit={usesPassword ? handlePasswordSignIn : handleRequestOtp} className="mt-6 space-y-5" noValidate>
                 <Input
                   label="Email address"
                   id="email"
                   name="email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete={usesPassword ? 'username' : 'email'}
                   required
                   value={email}
                   onChange={(e) => {
@@ -236,7 +274,24 @@ export default function Login() {
                   leftIcon={<Mail size={18} aria-hidden="true" />}
                 />
 
-                {needsName && (
+                {usesPassword && (
+                  <PasswordInput
+                    label="Password"
+                    id="password"
+                    name="password"
+                    autoComplete="current-password"
+                    maxLength={128}
+                    required
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
+                    error={fieldErrors.password}
+                  />
+                )}
+
+                {!usesPassword && needsName && (
                   <Input
                     label="Full name"
                     id="name"
@@ -260,7 +315,7 @@ export default function Login() {
                 )}
 
                 <Button type="submit" fullWidth size="lg" loading={loading}>
-                  {loading
+                  {usesPassword ? 'Sign in' : loading
                     ? 'Sending code…'
                     : needsName
                       ? 'Create account & Send code'

@@ -5,26 +5,26 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Logo from '../components/ui/Logo';
 import Input from '../components/ui/Input';
+import PasswordInput from '../components/ui/PasswordInput';
 import Button from '../components/ui/Button';
-import SmartImage from '../components/ui/SmartImage';
+import AuthSlidePanel from '../components/auth/AuthSlidePanel';
 import PageLoader from '../components/ui/PageLoader';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-/**
- * Standalone, brand-styled sign-up page (rendered outside StoreLayout).
- * Uses a two-step Email OTP flow backed by /api/auth/request-otp and /api/auth/verify-otp.
- */
 export default function Register() {
-  const { token, user, loading: authLoading, requestOtp, verifyOtp, isAdmin } = useAuth();
+  const { token, user, loading: authLoading, startSignup, resendSignup, verifySignup, isAdmin } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const requestedFrom = location.state?.from;
+  const from = location.state?.from;
+  const requestedFrom = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : null;
 
   const [step, setStep] = useState('details'); // 'details' | 'otp'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [challengeId, setChallengeId] = useState('');
   const [code, setCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -62,6 +62,9 @@ export default function Register() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errs.email = 'Please enter a valid email address.';
     }
+    if (password.length < 15 || password.length > 128) {
+      errs.password = 'Use between 15 and 128 characters.';
+    }
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -70,17 +73,22 @@ export default function Register() {
     e?.preventDefault();
     setError('');
 
-    if (!validateDetails()) return;
+    if (loading || (step === 'details' && !validateDetails())) return;
 
     setLoading(true);
     try {
-      const data = await requestOtp(email.trim(), name.trim());
+      const data = step === 'details'
+        ? await startSignup({ email: email.trim(), name: name.trim(), password })
+        : await resendSignup(challengeId);
+      setChallengeId(data.challengeId);
+      setPassword('');
+      setCode('');
       setStep('otp');
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      addToast(data?.message || 'Verification code sent to your email.', 'success');
+      if (step === 'otp') addToast('Check your email for the latest signup code.', 'info');
     } catch (err) {
       const msg =
-        err?.response?.data?.message || 'Registration failed. Please try again.';
+        err?.response?.data?.error || err?.response?.data?.message || 'Registration failed. Please try again.';
       setError(msg);
       addToast(msg, 'error');
     } finally {
@@ -100,16 +108,10 @@ export default function Register() {
 
     setLoading(true);
     try {
-      const data = await verifyOtp(email.trim(), sanitizedCode);
+      await verifySignup({ challengeId, code: sanitizedCode });
       addToast('Account verified! Welcome to Wornora.', 'success');
-      const role = data?.user?.role || JSON.parse(localStorage.getItem('user') || '{}').role;
-      const isNextAdmin = role === 'ADMIN';
-      const destination =
-        requestedFrom && (!requestedFrom.startsWith('/admin') || isNextAdmin)
-          ? requestedFrom
-          : isNextAdmin
-            ? '/admin'
-            : '/';
+      const destination = requestedFrom?.startsWith('/') && !requestedFrom.startsWith('//') && !requestedFrom.startsWith('/admin')
+        ? requestedFrom : '/';
       navigate(destination, { replace: true });
     } catch (err) {
       const msg =
@@ -123,30 +125,7 @@ export default function Register() {
 
   return (
     <main className="min-h-screen bg-ivory lg:grid lg:grid-cols-2">
-      {/* Brand / imagery panel — hidden on small screens */}
-      <aside className="relative hidden lg:block">
-        <SmartImage
-          src="https://loremflickr.com/1200/1600/lehenga,indian,woman?lock=27"
-          alt="Woman wearing a richly embroidered Indian lehenga"
-          className="h-full w-full"
-        />
-        <div className="absolute inset-0 bg-linear-to-t from-ink/85 via-ink/40 to-ink/20" />
-        <div className="absolute inset-0 flex flex-col justify-between p-10 xl:p-14">
-          <Logo size="lg" />
-          <div className="max-w-md">
-            <p className="font-accent text-xs uppercase tracking-[0.2em] text-gold-light">
-              Wornora
-            </p>
-            <p className="mt-3 font-heading text-3xl leading-snug text-cream xl:text-4xl">
-              Handcrafted elegance, woven for you.
-            </p>
-            <p className="mt-4 text-sm leading-relaxed text-cream/80">
-              Join Wornora to save your favourites, enjoy faster checkout and
-              be first to discover every new festive edit.
-            </p>
-          </div>
-        </div>
-      </aside>
+      <AuthSlidePanel />
 
       {/* Form panel */}
       <section className="flex min-h-screen flex-col px-6 py-10 sm:px-10 lg:px-14">
@@ -171,8 +150,8 @@ export default function Register() {
             </h1>
             <p className="mt-2 text-sm text-ink-mute">
               {step === 'details'
-                ? 'Enter your name and email to receive a 6-digit verification code.'
-                : `Enter the 6-digit code sent to ${email}.`}
+                ? 'Enter your name, email address and password. We’ll email you a code to verify your address.'
+                : `Check ${email.trim()} for your 6-digit signup code. If you already have an account, sign in below.`}
             </p>
 
             {error && (
@@ -224,6 +203,23 @@ export default function Register() {
                   leftIcon={<Mail size={18} aria-hidden="true" />}
                 />
 
+                <PasswordInput
+                  label="Password"
+                  id="password"
+                  name="password"
+                  autoComplete="new-password"
+                  minLength={15}
+                  maxLength={128}
+                  required
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                  }}
+                  hint="Use at least 15 characters."
+                  error={fieldErrors.password}
+                />
+
                 <Button type="submit" fullWidth size="lg" loading={loading}>
                   {loading ? 'Sending code…' : 'Send verification code'}
                 </Button>
@@ -253,8 +249,10 @@ export default function Register() {
                 <div className="flex items-center justify-between text-sm">
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={() => {
                       setStep('details');
+                      setChallengeId('');
                       setCode('');
                       setError('');
                     }}

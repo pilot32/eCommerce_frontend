@@ -19,12 +19,14 @@ const navItems = [
   { path: '/admin/reviews', label: 'Reviews', icon: categoriesIcon },
   { path: '/admin/inquiries', label: 'Support & Newsletter', icon: dashboardIcon },
   { path: '/admin/audit-logs', label: 'Audit Logs', icon: dashboardIcon },
+  
 ];
 
 const homeContentItems = [
   { path: '/admin/category-banners', label: 'Category Banners', icon: categoriesIcon },
   { path: '/admin/hero-slides', label: 'Hero Slides', icon: productsIcon },
   { path: '/admin/promo-banners', label: 'Promo Banners', icon: productsIcon },
+  { path: '/admin/auth-slides', label: 'Login Page Banners', icon: productsIcon },
 ];
 
 
@@ -78,7 +80,7 @@ export default function Sidebar({ open = false, onClose }) {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     isActive
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-maroon text-cream'
                       : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                   }`
                 }
@@ -105,7 +107,7 @@ export default function Sidebar({ open = false, onClose }) {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     isActive
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-maroon text-cream'
                       : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                   }`
                 }

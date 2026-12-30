@@ -4,11 +4,18 @@ import errorIcon from '../assets/icons/error.svg';
 import warningIcon from '../assets/icons/warning.svg';
 import infoIcon from '../assets/icons/info.svg';
 
-const colors = {
-  success: 'bg-green-500',
-  error: 'bg-red-500',
-  warning: 'bg-yellow-500',
-  info: 'bg-blue-500',
+const toastColors = {
+  success: 'border-l-teal',
+  error: 'border-l-maroon',
+  warning: 'border-l-gold-dark',
+  info: 'border-l-gold',
+};
+
+const iconColors = {
+  success: 'bg-teal',
+  error: 'bg-maroon',
+  warning: 'bg-gold-dark',
+  info: 'bg-ink-soft',
 };
 
 const icons = {
@@ -29,15 +36,15 @@ export default function Toast() {
         <div
           key={toast.id}
           role={toast.type === 'error' ? 'alert' : 'status'}
-          className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-white text-sm animate-slide-in ${colors[toast.type]}`}
+          className={`flex items-center gap-3 rounded-card border border-sand/70 border-l-4 bg-cream px-4 py-3 text-sm text-ink shadow-lift animate-slide-in ${toastColors[toast.type]}`}
         >
-          <img src={icons[toast.type]} alt="" className="h-5 w-5 shrink-0 invert" />
+          <img src={icons[toast.type]} alt="" className={`h-5 w-5 shrink-0 rounded-full p-1 invert ${iconColors[toast.type]}`} />
           <span className="min-w-0 flex-1 wrap-anywhere">{toast.message}</span>
           <button
             type="button"
             aria-label="Dismiss notification"
             onClick={() => removeToast(toast.id)}
-            className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded text-lg leading-none text-white/80 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+            className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded text-lg leading-none text-ink-mute transition-colors hover:bg-gold-glow hover:text-ink focus-visible:outline-2 focus-visible:outline-gold-dark"
           >
             ×
           </button>

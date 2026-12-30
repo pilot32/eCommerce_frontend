@@ -8,9 +8,9 @@ export const BRAND = {
   tagline: 'by keerti',
   description:
     'Indian fashion and jewellery for women, from printed kurtis and floral tops to statement earrings and rings.',
-  phone: '+91 98765 43210',
-  email: 'care@wornora.com',
-  addressLine: '12 Heritage Lane, Jaipur, Rajasthan 302001',
+  phone: '+91 96249 95618',
+  email: 'support@wornora.com',
+  addressLine: 'Vasudev Palace, 861, Vasudev Palace, Anjani Vihar, Anjani Vihar, Narpatganj, Lucknow, Lucknow, LUCKNOW',
   year: 2026,
 };
 

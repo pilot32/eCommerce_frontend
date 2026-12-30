@@ -1,4 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { exportProductCsv, readProductCsv } from '../utils/productCsv';
+import ProductDescription from '../components/product/ProductDescription';
+import Drawer from '../components/ui/Drawer';
+import ProductVariantEditor from '../components/admin/ProductVariantEditor';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { productApi} from '../services/productApi';
 import { categoryApi } from '../services/categoryApi';
 import { subcategoryApi } from '../services/subcategoryApi';
@@ -6,14 +10,24 @@ import { clearCatalogCache } from '../services/catalog';
 import { useToast } from '../context/ToastContext';
 import { uploadImages } from '../services/productApi';
 
+const metadataFields = ['sku','barcode','slug','metaTitle','metaDescription','imageAlt','hsnCode','gstRate'];
+const toLocalDateTime = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 const emptyForm = {
+  ...Object.fromEntries(metadataFields.map((field) => [field, ''])),
+  variants: [], variantsChanged: false, publishAt: '',
+  inventoryVersion: '', unallocatedReturnStock: 0,
+
   name: '', description: '', categoryId: '', subcategoryId: '',
   price: '', discountedPrice: '', stock: '', images: [],
   style: '', material: '', colors: [], sizes: '', tags: '', careInstructions: '',
   sizeStock: null,
   sizeStockChanged: false,
   shippingDimensions: { weightKg: '', lengthCm: '', widthCm: '', heightCm: '' },
-  isActive: true, featured: false, newArrival: false,
+  isActive: false, featured: false, newArrival: false,
 };
 
 const toCsv = (value) => Array.isArray(value) ? value.join(', ') : value || '';
@@ -47,33 +61,50 @@ export default function Products() {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
   const [filterActive, setFilterActive] = useState('');
+  const [filterSubcategory, setFilterSubcategory] = useState('');
+  const [filterSubcategories, setFilterSubcategories] = useState([]);
+  const [sort, setSort] = useState({ by: 'createdAt', order: 'desc' });
+  const [selected, setSelected] = useState([]);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchReport, setBatchReport] = useState([]);
+  const descriptionRef = useRef(null);
+  const listRequest = useRef(0);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
   //file uploading state and function
   const [uploading,setUploading]=useState(false);
   const fileInputRef = useRef(null);
+  const subcategoryRequest = useRef(0);
+  const [loadingSubcategories, setLoadingSubcategories] = useState(false);
+  const [savedSubcategory, setSavedSubcategory] = useState(null);
+  const editorTitle = editingId ? 'Edit product' : 'Add product';
 
-  const fetchProducts = async (nextPage = page, nextSearch = appliedSearch, nextCategory = filterCategory, nextActive = filterActive) => {
+  const fetchProducts = useCallback(async (nextPage = page, nextSearch = appliedSearch, nextCategory = filterCategory, nextActive = filterActive) => {
+    const request = ++listRequest.current;
     setLoading(true);
     try {
       const params = {
         page: nextPage,
         limit: 20,
+        sortBy: sort.by, sortOrder: sort.order,
+        ...(filterSubcategory ? { subcategoryId: filterSubcategory } : {}),
         ...(nextSearch ? { search: nextSearch } : {}),
         ...(nextCategory ? { categoryId: nextCategory } : {}),
         ...(nextActive !== '' ? { isActive: nextActive } : {}),
       };
       const res = await productApi.getAll(params);
       const data = res.data.products || res.data || [];
+      if (request !== listRequest.current) return;
       setProducts(Array.isArray(data) ? data : []);
       setPagination(res.data.pagination || null);
     } catch (err) {
+      if (request !== listRequest.current) return;
       setError('Failed to fetch products');
       addToast('Failed to fetch products', 'error');
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  };
+  }, [addToast, appliedSearch, filterActive, filterCategory, filterSubcategory, page, sort]);
 
   const fetchCategories = async () => {
     try {
@@ -86,13 +117,18 @@ export default function Products() {
   };
 
   const fetchSubcategories = async (categoryId) => {
-    if (!categoryId) { setSubcategories([]); return; }
+    const request = ++subcategoryRequest.current;
+    setSubcategories([]);
+    setLoadingSubcategories(Boolean(categoryId));
+    if (!categoryId) return;
     try {
-      const res = await subcategoryApi.getAll({ categoryId });
+      const res = await subcategoryApi.getAll({ categoryId, limit: 100 });
       const data = res.data.subcategories || res.data || [];
-      setSubcategories(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setSubcategories([]);
+      if (request === subcategoryRequest.current) setSubcategories(Array.isArray(data) ? data : []);
+    } catch {
+      if (request === subcategoryRequest.current) setError('Could not load subcategories. Try reselecting the category.');
+    } finally {
+      if (request === subcategoryRequest.current) setLoadingSubcategories(false);
     }
   };
 
@@ -101,16 +137,100 @@ export default function Products() {
   }, []);
 
   useEffect(() => {
-    fetchProducts(page, appliedSearch, filterCategory, filterActive);
-  }, [page, appliedSearch, filterCategory, filterActive]);
+    void fetchProducts();
+  }, [fetchProducts]);
 
-  const resetForm = () => {
+  useEffect(() => {
+    let current = true;
+    subcategoryApi.getAll({ ...(filterCategory ? { categoryId: filterCategory } : {}), limit: 100 })
+      .then(({ data }) => { if (current) setFilterSubcategories(Array.isArray(data?.subcategories ?? data) ? (data?.subcategories ?? data) : []); })
+      .catch(() => { if (current) setFilterSubcategories([]); });
+    return () => { current = false; };
+  }, [filterCategory]);
+
+  const toggleSort = (by) => {
+    setPage(1);
+    setSort((previous) => ({ by, order: previous.by === by && previous.order === 'asc' ? 'desc' : 'asc' }));
+  };
+
+  const handleBatchStatus = async (isActive) => {
+    setBatchBusy(true);
+    setBatchReport([]);
+    try {
+      const results = await Promise.allSettled(selected.map((id) => productApi.updateStatus(id, { isActive })));
+      const issues = results.flatMap((result, index) => result.status === 'rejected'
+        ? [`${selected[index]}: ${result.reason?.response?.data?.message || 'Update failed'}`] : []);
+      setBatchReport([`Updated ${results.length - issues.length} of ${results.length} products.`, ...issues]);
+      setSelected([]);
+      clearCatalogCache();
+      await fetchProducts();
+    } finally { setBatchBusy(false); }
+  };
+
+  const handleImport = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBatchBusy(true);
+    setBatchReport([]);
+    try {
+      if (file.size > 1024 * 1024) throw new Error('CSV must be under 1 MB.');
+      const drafts = readProductCsv(await file.text());
+      const issues = [];
+      for (const [index, draft] of drafts.entries()) {
+        try { await productApi.create(draft); }
+        catch (err) { issues.push(`Row ${index + 2}: ${err.response?.data?.error || err.response?.data?.message || 'Import failed'}`); }
+      }
+      setBatchReport([`Created ${drafts.length - issues.length} of ${drafts.length} drafts.`, ...issues]);
+      setPage(1);
+      await fetchProducts(1);
+    } catch (err) { setBatchReport([err.message]); }
+    finally { setBatchBusy(false); }
+  };
+
+  const handleExport = async () => {
+    setBatchBusy(true);
+    try {
+      const rows = [];
+      let totalPages = 1;
+      for (let current = 1; current <= totalPages; current += 1) {
+        const { data } = await productApi.getAll({
+          page: current, limit: 100, sortBy: sort.by, sortOrder: sort.order,
+          search: appliedSearch || undefined, categoryId: filterCategory || undefined,
+          subcategoryId: filterSubcategory || undefined, isActive: filterActive || undefined,
+        });
+        rows.push(...(data.products || []));
+        totalPages = data.pagination?.totalPages ?? 1;
+      }
+      exportProductCsv(rows);
+    } catch { setBatchReport(['Could not export products. Try again.']); }
+    finally { setBatchBusy(false); }
+  };
+
+  const formatDescription = (kind) => {
+    const input = descriptionRef.current;
+    if (!input) return;
+    const { selectionStart, selectionEnd } = input;
+    const selection = form.description.slice(selectionStart, selectionEnd);
+    const replacement = kind === 'bold' ? `**${selection || 'Bold text'}**`
+      : (selection || 'List item').split('\n').map((line) => '- ' + line).join('\n');
+    setForm({ ...form, description: form.description.slice(0, selectionStart) + replacement + form.description.slice(selectionEnd) });
+    input.focus();
+  };
+
+  const resetForm = useCallback(() => {
     setForm(emptyForm);
     setEditingId(null);
     setShowForm(false);
     setError('');
+    subcategoryRequest.current += 1;
+    setLoadingSubcategories(false);
+    setSavedSubcategory(null);
     setSubcategories([]);
-  };
+  }, []);
+  const closeEditor = useCallback(() => {
+    if (!submitting && !uploading) resetForm();
+  }, [resetForm, submitting, uploading]);
   //hadler to manage the file upload function
 const handleFileSelect = (e) => {
     const files = e.target.files;
@@ -148,6 +268,12 @@ const handleDragOver = (e) => {
 };
 
 const uploadFiles = async (files) => {
+    if (uploading) return;
+    if (files.length + form.images.length > 10 || files.some((file) =>
+      file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      setError('Use JPG, PNG or WebP files up to 5 MB each. A product can have up to 10 photos.');
+      return;
+    }
     //console.log('uploadFiles received:', files);
     if (!Array.isArray(files) || files.length === 0) return;
 
@@ -225,7 +351,7 @@ const uploadFiles = async (files) => {
     const shippingDimensionValues = Object.values(form.shippingDimensions);
     const hasShippingDimensions = shippingDimensionValues.some((value) => value !== '');
 
-    if (form.isActive && (!form.images[0]?.trim() || !form.colors.some((color) => color.name.trim()))) {
+    if ((form.isActive || form.publishAt) && (!form.images[0]?.trim() || !form.colors.some((color) => color.name.trim()))) {
       const message = 'Add a primary image and at least one named color before publishing.';
       setError(message);
       addToast(message, 'error');
@@ -243,13 +369,25 @@ const uploadFiles = async (files) => {
 
     const hasStock = form.stock !== '' && form.stock !== null && form.stock !== undefined;
     const hasDiscountedPrice = form.discountedPrice !== '' && form.discountedPrice !== null && form.discountedPrice !== undefined;
+    const hasVariants = form.variants.length > 0;
+    const updateVariants = hasVariants && form.variantsChanged;
     const payload = {
       ...form,
+      slug: form.slug.trim() || undefined,
+      gstRate: form.gstRate === '' ? null : Number(form.gstRate),
+      publishAt: form.publishAt ? new Date(form.publishAt).toISOString() : null,
+      variantsChanged: undefined,
+      inventoryVersion: updateVariants && form.inventoryVersion ? form.inventoryVersion : undefined,
+      unallocatedReturnStock: undefined,
+      variants: updateVariants ? form.variants.map((row) => ({
+        size: row.size, color: row.color, sku: row.sku, image: row.image,
+        stock: Number(row.stock), price: row.price === '' || row.price == null ? null : Number(row.price),
+      })) : undefined,
       name: form.name.trim(),
       description: form.description.trim(),
       price: Number(form.price),
-      stock: !form.sizeStock && hasStock ? Number(form.stock) : undefined,
-      sizeStock: form.sizeStock && form.sizeStockChanged
+      stock: !hasVariants && !form.sizeStock && hasStock ? Number(form.stock) : undefined,
+      sizeStock: !hasVariants && form.sizeStock && form.sizeStockChanged
         ? fromCsv(form.sizes).map((size) => ({ size, quantity: Number(form.sizeStock[size] ?? 0) }))
         : undefined,
       sizeStockChanged: undefined,
@@ -261,13 +399,13 @@ const uploadFiles = async (files) => {
       subcategoryId: form.subcategoryId || undefined,
       style: form.style.trim(),
       material: form.material.trim(),
-      colors: form.colors
+      colors: hasVariants && !updateVariants ? undefined : form.colors
         .map((color) => ({
           name: color.name.trim(),
           hex: color.hex.trim(),
         }))
         .filter((color) => color.name),
-      sizes: form.sizeStock && !form.sizeStockChanged ? undefined : fromCsv(form.sizes),
+      sizes: (hasVariants && !updateVariants) || (!hasVariants && form.sizeStock && !form.sizeStockChanged) ? undefined : fromCsv(form.sizes),
       tags: fromCsv(form.tags),
       careInstructions: form.careInstructions.trim(),
       shippingDimensions: hasShippingDimensions
@@ -300,7 +438,13 @@ const uploadFiles = async (files) => {
   };
 
   const handleEdit = (product) => {
+    setSavedSubcategory(product.subcategoryId);
     setForm({
+      ...Object.fromEntries(metadataFields.map((field) => [field, product[field] ?? ''])),
+      variants: (product.variants || []).map((row) => ({ ...row, persisted: true })), variantsChanged: false,
+      inventoryVersion: product.updatedAt || '',
+      unallocatedReturnStock: product.unallocatedReturnStock ?? 0,
+      publishAt: toLocalDateTime(product.publishAt),
       name: product.name || '', description: product.description || '',
       categoryId: getId(product.categoryId) || '', subcategoryId: getId(product.subcategoryId) || '',
       price: product.price ?? '', discountedPrice: product.discountedPrice ?? '',
@@ -380,7 +524,7 @@ const uploadFiles = async (files) => {
     return cat ? cat.name : '-';
   };
 
-  if (loading) return <p className="text-gray-500">Loading products...</p>;
+
 
 return (
     <div>
@@ -388,6 +532,7 @@ return (
         <h1 className="text-2xl font-bold text-gray-900">Products</h1>
         <button
           onClick={() => { resetForm(); setShowForm(true); }}
+          disabled={showForm}
           className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
         >
           Add Product
@@ -396,9 +541,9 @@ return (
 
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm">{error}</div>}
 
-      {showForm && (
-        <div className="bg-white rounded-lg shadow p-6 mb-6">
-          <h2 className="text-lg font-semibold mb-4">{editingId ? 'Edit Product' : 'Add New Product'}</h2>
+      <Drawer open={showForm} onClose={closeEditor} title={editorTitle} panelClassName="w-full! max-w-4xl! bg-white">
+        <div className="p-6">
+          {error && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -407,15 +552,18 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
-                <select value={form.categoryId} onChange={(e) => { setForm({ ...form, categoryId: e.target.value, subcategoryId: '' }); fetchSubcategories(e.target.value); }} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select value={form.categoryId} onChange={(e) => { setSavedSubcategory(null); setForm({ ...form, categoryId: e.target.value, subcategoryId: '' }); fetchSubcategories(e.target.value); }} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="">Select Category</option>
                   {categories.map((cat) => <option key={cat._id} value={cat._id}>{cat.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory *</label>
-                <select value={form.subcategoryId} onChange={(e) => setForm({ ...form, subcategoryId: e.target.value })} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="">Select Subcategory</option>
+                <select value={form.subcategoryId} disabled={loadingSubcategories || !form.categoryId} onChange={(e) => setForm({ ...form, subcategoryId: e.target.value })} required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="">{loadingSubcategories ? 'Loading subcategories…' : 'Select Subcategory'}</option>
+                  {savedSubcategory?._id && !subcategories.some((item) => item._id === savedSubcategory._id) && (
+                    <option value={savedSubcategory._id}>{savedSubcategory.name}</option>
+                  )}
                   {subcategories.map((sub) => <option key={sub._id} value={sub._id}>{sub.name}</option>)}
                 </select>
               </div>
@@ -429,11 +577,16 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Stock</label>
-                <input type="number" value={form.sizeStock ? fromCsv(form.sizes).reduce((sum, size) => sum + Number(form.sizeStock[size] ?? 0), 0) : form.stock} readOnly={Boolean(form.sizeStock)} onChange={(e) => setForm({ ...form, stock: e.target.value })} min="0" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" value={form.variants.length ? form.variants.reduce((sum, row) => sum + Number(row.stock), 0) : form.sizeStock ? fromCsv(form.sizes).reduce((sum, size) => sum + Number(form.sizeStock[size] ?? 0), 0) : form.stock} readOnly={Boolean(form.sizeStock || form.variants.length)} required={!form.sizeStock && !form.variants.length && Boolean(form.isActive || form.publishAt)} onChange={(e) => setForm({ ...form, stock: e.target.value })} min="0" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
-                <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required minLength={10} maxLength={2000} rows="3" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <div className="mb-2 flex gap-2">
+                  <button type="button" onClick={() => formatDescription('bold')} className="rounded border px-2 py-1 text-sm font-bold">Bold</button>
+                  <button type="button" onClick={() => formatDescription('list')} className="rounded border px-2 py-1 text-sm">Bullets</button>
+                </div>
+                <textarea aria-label="Description" ref={descriptionRef} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required minLength={10} maxLength={2000} rows="3" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                {form.description && <ProductDescription text={form.description} className="mt-2 space-y-2 rounded border p-3 text-sm text-gray-700" />}
               </div>
 
               <div>
@@ -446,8 +599,8 @@ return (
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Sizes</label>
-                <input type="text" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value, sizeStockChanged: Boolean(form.sizeStock) })} placeholder="S, M, L, XL" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                {fromCsv(form.sizes).length > 0 && (
+                <input type="text" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value, sizeStockChanged: Boolean(form.sizeStock), variantsChanged: Boolean(form.variants.length) })} placeholder="S, M, L, XL" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                {fromCsv(form.sizes).length > 0 && !form.variants.length && (
                   <fieldset className="mt-3 space-y-2">
                     <legend className="text-sm font-medium text-gray-700">Stock by size</legend>
                     {form.sizeStock ? fromCsv(form.sizes).map((size) => (
@@ -482,9 +635,10 @@ return (
                 ) : (
                   <div className="space-y-3">
                     {form.colors.map((color, index) => (
-                      <div key={index} className="grid grid-cols-1 md:grid-cols-[1fr_160px_auto] gap-3 items-center">
+                      <div key={index} className="grid grid-cols-1 md:grid-cols-[1fr_130px_auto_auto] gap-3 items-center">
                         <input type="text" value={color.name} onChange={(e) => updateColor(index, 'name', e.target.value)} placeholder="Color name, e.g. Red" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                        <input type="text" value={color.hex} onChange={(e) => updateColor(index, 'hex', e.target.value)} placeholder="#B11226" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <input type="text" aria-label="Color hex code" value={color.hex} onChange={(e) => updateColor(index, 'hex', e.target.value)} placeholder="#B11226" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <input type="color" aria-label={`Pick color ${color.name || index + 1}`} value={/^#[0-9a-f]{6}$/i.test(color.hex) ? color.hex : '#b11226'} onChange={(e) => updateColor(index, 'hex', e.target.value)} className="h-10 w-12 cursor-pointer" />
                         <button type="button" onClick={() => removeColor(index)} className="text-sm font-medium text-red-600 hover:text-red-800">Remove</button>
                       </div>
                     ))}
@@ -551,6 +705,7 @@ return (
                   ) : (
                     <>
                       <p className="text-gray-500 text-sm">Click or drag images here to upload</p>
+                      <p className="text-xs text-gray-600">Primary image required to publish. Use 4:5 photos, ideally 1200 × 1500 px. Up to 10 JPG, PNG or WebP files, 5 MB each.</p>
                       <p className="text-gray-400 text-xs mt-1">PNG, JPG, WEBP up to 5MB</p>
                     </>
                   )}
@@ -578,8 +733,8 @@ return (
 
               <div className="flex gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} className="w-4 h-4 text-blue-600 rounded" />
-                  <span className="text-sm font-medium text-gray-700">Active</span>
+                  <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked, publishAt: '' })} className="w-4 h-4 text-blue-600 rounded" />
+                  <span className="text-sm font-medium text-gray-700">Publish now</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} className="w-4 h-4 text-blue-600 rounded" />
@@ -591,9 +746,34 @@ return (
                 </label>
               </div>
             </div>
+            <ProductVariantEditor sizes={fromCsv(form.sizes)} colors={form.colors} rows={form.variants}
+              onChange={(variants) => setForm({ ...form, variants, variantsChanged: true })} />
+            {form.unallocatedReturnStock > 0 && <p className="text-sm text-amber-800">{form.unallocatedReturnStock} returned units could not be matched to a variant and are excluded from sellable stock.</p>}
+            <fieldset className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
+              <legend className="px-1 font-semibold">Identifiers, SEO and tax metadata</legend>
+              {[
+                ['sku', 'Product SKU', 80], ['barcode', 'Barcode', 80], ['slug', 'URL slug', 120],
+                ['metaTitle', 'Meta title', 70], ['metaDescription', 'Meta description', 160],
+                ['imageAlt', 'Primary image alt text', 160], ['hsnCode', 'HSN code', 8], ['gstRate', 'GST rate (%)', 0],
+              ].map(([field, label, max]) => (
+                <label key={field} className="space-y-1 text-sm">
+                  <span className="block">{label}</span>
+                  <input className="w-full rounded border border-gray-300 px-3 py-2"
+                    type={field === 'gstRate' ? 'number' : 'text'} maxLength={max || undefined}
+                    min="0" max="100" step="0.01" value={form[field]}
+                    onChange={(e) => setForm({ ...form, [field]: e.target.value })} />
+                </label>
+              ))}
+              <p className="sm:col-span-2 text-xs text-gray-600">GST and HSN are stored as catalogue metadata.</p>
+            </fieldset>
+            <label className="block text-sm">
+              <span className="block">Schedule publication (local time)</span>
+              <input type="datetime-local" className="rounded border px-3 py-2" value={form.publishAt}
+                onChange={(e) => setForm({ ...form, publishAt: e.target.value, isActive: false })} />
+            </label>
             <div className="flex gap-3">
-              <button type="submit" disabled={submitting} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed transition-colors">
-                {submitting ? 'Saving...' : editingId ? 'Update Product' : 'Create Product'}
+              <button type="submit" disabled={submitting || uploading || loadingSubcategories} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed transition-colors">
+                {submitting ? 'Saving...' : form.isActive ? 'Save and publish' : form.publishAt ? 'Save scheduled product' : 'Save draft'}
               </button>
               <button type="button" onClick={resetForm} disabled={submitting} className="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-300 disabled:cursor-not-allowed transition-colors">
                 Cancel
@@ -601,7 +781,7 @@ return (
             </div>
           </form>
         </div>
-      )}
+      </Drawer>
 
       {/* Filters */}
       <form
@@ -621,18 +801,22 @@ return (
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, style, material, tags"
+          aria-label="Search products" placeholder="Search name, SKU, barcode or material"
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <select
           value={filterCategory}
-          onChange={(e) => { setPage(1); setFilterCategory(e.target.value); }}
+          onChange={(e) => { setPage(1); setFilterCategory(e.target.value); setFilterSubcategory(''); setSelected([]); }}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
           <option value="">All Categories</option>
           {categories.map((cat) => (
             <option key={cat._id} value={cat._id}>{cat.name}</option>
           ))}
+        </select>
+        <select aria-label="Filter by subcategory" value={filterSubcategory} onChange={(e) => { setFilterSubcategory(e.target.value); setPage(1); setSelected([]); }} className="rounded-lg border px-3 py-2 text-sm">
+          <option value="">All Subcategories</option>
+          {filterSubcategories.map((sub) => <option key={sub._id} value={sub._id}>{sub.name}</option>)}
         </select>
         <select
           value={filterActive}
@@ -653,6 +837,8 @@ return (
               setSearch('');
               setAppliedSearch('');
               setFilterCategory('');
+              setFilterSubcategory('');
+              setSelected([]);
               setFilterActive('');
               setPage(1);
             }}
@@ -663,16 +849,32 @@ return (
         </div>
       </form>
 
+      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <p role="status" className="mr-auto">{loading ? 'Loading products…' : `${pagination?.totalItems ?? products.length} products`}</p>
+        {selected.length > 0 && <>
+          <button type="button" disabled={batchBusy} onClick={() => handleBatchStatus(true)} className="rounded border px-3 py-2">Publish selected ({selected.length})</button>
+          <button type="button" disabled={batchBusy} onClick={() => handleBatchStatus(false)} className="rounded border px-3 py-2">Move selected to draft</button>
+        </>}
+        <label className="cursor-pointer rounded border px-3 py-2 focus-within:ring">
+          Import CSV as drafts
+          <input type="file" accept=".csv,text/csv" onChange={handleImport} disabled={batchBusy} className="sr-only" />
+        </label>
+        <button type="button" disabled={batchBusy} onClick={handleExport} className="rounded border px-3 py-2">Export results</button>
+      </div>
+      {batchReport.length > 0 && <ul role="status" className="mb-4 space-y-1 rounded border bg-white p-3 text-sm">{batchReport.map((line) => <li key={line}>{line}</li>)}</ul>}
+
       {/* Products Table */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Product</th>
+                <th className="p-3"><input type="checkbox" aria-label="Select all products on this page" checked={products.length > 0 && products.every(({ _id }) => selected.includes(_id))}
+                  onChange={(e) => setSelected(e.target.checked ? [...new Set([...selected, ...products.map(({ _id }) => _id)])] : selected.filter((id) => !products.some(({ _id }) => _id === id)))} /></th>
+                {['name', 'sku'].map((key) => <th key={key} scope="col" aria-sort={sort.by === key ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-6 py-3 text-left text-xs uppercase text-gray-500"><button type="button" onClick={() => toggleSort(key)}>{key === 'name' ? 'Product' : 'SKU'}</button></th>)}
                 <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Category</th>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Price</th>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Stock</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs uppercase text-gray-500">Subcategory</th>
+                {['price', 'stock'].map((key) => <th key={key} scope="col" aria-sort={sort.by === key ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-6 py-3 text-left text-xs uppercase text-gray-500"><button type="button" onClick={() => toggleSort(key)}>{key}</button></th>)}
                 <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Status</th>
                 <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Featured</th>
                 <th className="text-right px-6 py-3 text-xs font-medium text-gray-500 uppercase">Actions</th>
@@ -680,7 +882,7 @@ return (
             </thead>
             <tbody className="divide-y divide-gray-200">
               {products.length === 0 ? (
-                <tr><td colSpan="7" className="text-center py-8 text-gray-500">No products found</td></tr>
+                <tr><td colSpan="10" className="text-center py-8 text-gray-500">No products found</td></tr>
               ) : (
                 products.map((product) => (
                   <tr
@@ -688,6 +890,7 @@ return (
                     onClick={() => handleEdit(product)}
                     className="hover:bg-gray-50 cursor-pointer"
                   >
+                    <td className="p-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${product.name}`} checked={selected.includes(product._id)} onChange={(e) => setSelected(e.target.checked ? [...selected, product._id] : selected.filter((id) => id !== product._id))} /></td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         {product.images?.[0] ? (
@@ -711,12 +914,14 @@ return (
                         </div>
                       </div>
                     </td>
+                    <td className="px-6 py-4 text-sm text-gray-500">{product.sku || '—'}</td>
                     <td className="px-6 py-4 text-sm text-gray-500">{getCategoryName(product.categoryId)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500">{product.subcategoryId?.name || '—'}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       {product.discountedPrice != null && product.discountedPrice > 0 && product.discountedPrice < product.price ? (
                         <>
-                          <span className="font-medium">₹{product.discountedPrice}</span>
-                          <span className="text-gray-400 line-through ml-2 text-xs">₹{product.price}</span>
+                          <span className="font-semibold">₹{product.discountedPrice}</span>
+                          <del className="ml-2 text-xs text-gray-600">₹{product.price}</del>
                         </>
                       ) : (
                         <span className="font-medium">₹{product.price}</span>
@@ -732,7 +937,7 @@ return (
                         }}
                         className={`px-3 py-1 rounded-full text-xs font-medium ${product.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
                       >
-                        {product.isActive ? 'Active' : 'Inactive'}
+                        {product.isActive ? 'Active' : product.publishAt ? 'Scheduled' : 'Draft'}
                       </button>
                     </td>
                     <td className="px-6 py-4">
