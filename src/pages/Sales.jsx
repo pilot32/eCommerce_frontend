@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { categoryApi } from '../services/categoryApi';
-import { productApi } from '../services/productApi';
+import SaleProductPicker from '../components/admin/SaleProductPicker';
 import { formatCurrency } from '../utils/format';
 
 const initial = {
@@ -42,12 +42,6 @@ function SaleTargets({ legend, entries, selected, onChange }) {
 export default function Sales() {
   const [sales, setSales] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [knownProducts, setKnownProducts] = useState({});
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [productPage, setProductPage] = useState(1);
-  const [productPages, setProductPages] = useState(1);
   const [form, setForm] = useState(null);
   const [editing, setEditing] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -70,25 +64,15 @@ export default function Sales() {
     return () => clearInterval(timer);
   }, [loadSales]);
 
-  const formOpen = Boolean(form);
-  useEffect(() => {
-    if (!formOpen) return;
-    let active = true;
-    productApi.getCustomerAll({ search: query, limit: 20, page: productPage }).then(({ data }) => {
-      if (!active) return;
-      const rows = data.products || [];
-      setProducts(rows);
-      setProductPages(data.totalPages || 1);
-      setKnownProducts((previous) => ({ ...previous, ...Object.fromEntries(rows.map((row) => [row._id, row.name])) }));
-    }).catch((err) => { if (active) setError(errorMessage(err)); });
-    return () => { active = false; };
-  }, [formOpen, query, productPage]);
-
   function openForm(sale) {
     setEditing(sale?._id || null);
     setForm(sale ? {
       ...Object.fromEntries(Object.keys(initial).map((key) => [key, sale[key] ?? initial[key]])),
       startsAt: dateInput(sale.startsAt), endsAt: dateInput(sale.endsAt),
+      ...(sale.scope === 'PRODUCTS' ? {
+        productIds: sale.productIds.filter((id) => !sale.excludedProductIds?.includes(id)),
+        excludedProductIds: [],
+      } : {}),
     } : initial);
     setPreview(null);
     setError('');
@@ -105,6 +89,7 @@ export default function Sales() {
       ...form,
       categoryIds: form.scope === 'CATEGORIES' ? form.categoryIds : [],
       productIds: form.scope === 'PRODUCTS' ? form.productIds : [],
+      excludedProductIds: form.scope === 'PRODUCTS' ? [] : form.excludedProductIds,
       discountValue: Number(form.discountValue),
       startsAt: datePayload(form.startsAt),
       endsAt: datePayload(form.endsAt),
@@ -131,16 +116,11 @@ export default function Sales() {
       }
       const { data } = await adminApi.saveSale(payload(), editing);
       setEditing(data.sale._id);
+      setForm((current) => ({ ...current, excludedProductIds: data.sale.excludedProductIds || [] }));
       setMessage(editing ? 'Sale updated.' : 'Draft saved. Publish it when you’re ready.');
       await loadSales();
     });
   }
-
-  const productEntries = (selected) => [
-    ...selected.filter((id) => !products.some((product) => product._id === id))
-      .map((id) => ({ _id: id, name: knownProducts[id] || `Product ${id}` })),
-    ...products,
-  ];
 
   return (
     <div className="space-y-6">
@@ -157,53 +137,72 @@ export default function Sales() {
             <h2 className="text-lg font-semibold">{editing ? 'Edit sale' : 'New sale'}</h2>
             <button type="button" className={buttonClass} disabled={busy} onClick={() => setForm(null)}>Close editor</button>
           </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="text-sm">Find products
-              <input className={fieldClass} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => {
-                if (e.key === 'Enter') { setProductPage(1); setQuery(search.trim()); }
-              }} />
-            </label>
-            <button type="button" className={buttonClass} onClick={() => { setProductPage(1); setQuery(search.trim()); }}>Search</button>
-            {productPages > 1 && <>
-              <button type="button" className={buttonClass} disabled={productPage <= 1} onClick={() => setProductPage(productPage - 1)}>Previous products</button>
-              <button type="button" className={buttonClass} disabled={productPage >= productPages} onClick={() => setProductPage(productPage + 1)}>Next products</button>
-            </>}
-          </div>
-          <form onSubmit={submit} className="space-y-4">
-            <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-              <label className="text-sm">Sale name
-                <input className={fieldClass} required maxLength={100} value={form.name} onChange={(e) => update('name', e.target.value)} />
-              </label>
-              <label className="text-sm">Applies to
-                <select className={fieldClass} value={form.scope} onChange={(e) => update('scope', e.target.value)}>
-                  <option value="SHOP">Whole shop</option><option value="CATEGORIES">Selected categories</option><option value="PRODUCTS">Selected products</option>
-                </select>
-              </label>
-              {form.scope === 'CATEGORIES' && <SaleTargets legend="Included categories" entries={categories} selected={form.categoryIds} onChange={(ids) => update('categoryIds', ids)} />}
-              {form.scope === 'PRODUCTS' && <SaleTargets legend="Included products" entries={productEntries(form.productIds)} selected={form.productIds} onChange={(ids) => update('productIds', ids)} />}
-              <SaleTargets legend="Excluded products" entries={productEntries(form.excludedProductIds)} selected={form.excludedProductIds} onChange={(ids) => update('excludedProductIds', ids)} />
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-sm">Discount type
-                  <select className={fieldClass} value={form.discountType} onChange={(e) => update('discountType', e.target.value)}>
-                    <option value="PERCENT">Percentage off</option><option value="FIXED">Rupees off</option>
-                  </select>
+          <form onSubmit={submit} className="max-w-5xl space-y-5">
+            <fieldset disabled={busy} className="divide-y divide-gray-200">
+              <section aria-labelledby="sale-targeting" className="space-y-3 pb-5">
+                <h3 id="sale-targeting" className="font-semibold text-gray-900">Sale details and targeting</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm font-medium">Sale name
+                    <input className={fieldClass} required maxLength={100} value={form.name} onChange={(e) => update('name', e.target.value)} />
+                  </label>
+                  <label className="text-sm font-medium">Applies to
+                    <select className={fieldClass} value={form.scope} onChange={(e) => update('scope', e.target.value)}>
+                      <option value="SHOP">Whole shop</option>
+                      <option value="CATEGORIES">Selected categories</option>
+                      <option value="PRODUCTS">Selected products</option>
+                    </select>
+                  </label>
+                </div>
+                {form.scope === 'CATEGORIES' && (
+                  <SaleTargets legend="Included categories" entries={categories} selected={form.categoryIds} onChange={(ids) => update('categoryIds', ids)} />
+                )}
+                {form.scope === 'CATEGORIES' && form.categoryIds.length === 0 ? (
+                  <p className="text-sm text-gray-600">Choose a category to see which products you can exclude.</p>
+                ) : (
+                  <SaleProductPicker
+                    key={JSON.stringify([editing, form.scope, form.scope === 'CATEGORIES' ? form.categoryIds : []])}
+                    scope={form.scope}
+                    categoryIds={form.scope === 'CATEGORIES' ? form.categoryIds : []}
+                    selectedIds={form.scope === 'PRODUCTS' ? form.productIds : form.excludedProductIds}
+                    onChange={(ids) => update(form.scope === 'PRODUCTS' ? 'productIds' : 'excludedProductIds', ids)}
+                  />
+                )}
+              </section>
+
+              <section aria-labelledby="sale-discount" className="space-y-3 py-5">
+                <h3 id="sale-discount" className="font-semibold text-gray-900">Discount</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm font-medium">Discount type
+                    <select className={fieldClass} value={form.discountType} onChange={(e) => update('discountType', e.target.value)}>
+                      <option value="PERCENT">Percentage off</option>
+                      <option value="FIXED">Rupees off</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium">
+                    {form.discountType === 'PERCENT' ? 'Percentage off (%)' : 'Amount off (₹)'}
+                    <input className={fieldClass} type="number" required min="0.01" step="0.01"
+                      max={form.discountType === 'PERCENT' ? '99.99' : '10000000'} value={form.discountValue} onChange={(e) => update('discountValue', e.target.value)} />
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.allowCoupons} onChange={(e) => update('allowCoupons', e.target.checked)} />
+                  Allow coupons on items discounted by this sale
                 </label>
-                <label className="text-sm">Discount amount
-                  <input className={fieldClass} type="number" required min="0.01" step="0.01"
-                    max={form.discountType === 'PERCENT' ? '99.99' : '10000000'} value={form.discountValue} onChange={(e) => update('discountValue', e.target.value)} />
-                </label>
-              </div>
-              <label className="text-sm">Starts in India time (optional)
-                <input className={fieldClass} type="datetime-local" value={form.startsAt} onChange={(e) => update('startsAt', e.target.value)} />
-                <span className="text-gray-500">Leave blank to start when published.</span>
-              </label>
-              <label className="text-sm">Ends in India time (optional)
-                <input className={fieldClass} type="datetime-local" value={form.endsAt} onChange={(e) => update('endsAt', e.target.value)} />
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.allowCoupons} onChange={(e) => update('allowCoupons', e.target.checked)} />
-                Allow coupons on items discounted by this sale
-              </label>
+              </section>
+
+              <section aria-labelledby="sale-schedule" className="space-y-3 pt-5">
+                <h3 id="sale-schedule" className="font-semibold text-gray-900">Schedule (India time)</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm font-medium">Starts (optional)
+                    <input className={fieldClass} type="datetime-local" value={form.startsAt} onChange={(e) => update('startsAt', e.target.value)} />
+                    <span className="mt-1 block font-normal text-gray-600">Leave blank to start when published.</span>
+                  </label>
+                  <label className="text-sm font-medium">Ends (optional)
+                    <input className={fieldClass} type="datetime-local" value={form.endsAt} onChange={(e) => update('endsAt', e.target.value)} />
+                    <span className="mt-1 block font-normal text-gray-600">Leave blank to end the sale manually.</span>
+                  </label>
+                </div>
+              </section>
             </fieldset>
             <div className="flex flex-wrap gap-2">
               <button className={primaryClass} type="submit" value="save" disabled={busy}>{editing ? 'Save changes' : 'Save draft'}</button>
