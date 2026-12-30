@@ -121,6 +121,7 @@ export default function ProductInfo({ product, onViewReviews, className }) {
 
       {/* Price */}
       <div className="mt-4">
+        {pricedProduct.storefrontPricing?.sale && <span className="mb-1 inline-block text-sm font-semibold text-maroon">Sale</span>}
         <PriceTag product={pricedProduct} size="lg" />
       </div>
 

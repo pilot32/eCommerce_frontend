@@ -1,8 +1,10 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { cartApi } from '../services/cartApi';
 import { couponApi } from '../services/couponApi';
+import { productApi } from '../services/productApi';
 import { useAuth } from './AuthContext';
-import { normalizeProduct, stockForSize, productForSelection } from '../utils/product';
+import { getEffectivePrice, normalizeProduct, stockForSize, productForSelection } from '../utils/product';
 import { getCartItemKey, mergeCartItem } from '../utils/cart';
 
 const CartContext = createContext(null);
@@ -16,6 +18,9 @@ const normalizeCartItem = (item) => {
 
   return {
     ...normalized,
+    ...(item.originalPrice !== undefined && item.priceAddition !== undefined ? {
+      storefrontPricing: { price: item.priceAddition, originalPrice: item.originalPrice, sale: item.sale },
+    } : {}),
     quantity: item.quantity || 1,
     priceAddition: item.priceAddition,
     selectedSize: item.selectedSize || '',
@@ -36,6 +41,7 @@ const normalizeCartResponse = (data) => ({
 
 export function CartProvider({ children }) {
   const { token, loading: authLoading } = useAuth();
+  const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cart, setCart] = useState(() => {
     if (localStorage.getItem('token')) return [];
@@ -51,6 +57,32 @@ export function CartProvider({ children }) {
     return savedCode ? { code: savedCode, discount: 0, isPreview: true } : null;
   });
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
+  const guestProductIds = token ? '' : [...new Set(cart.map((item) => item._id))].sort().join(',');
+
+  useEffect(() => {
+    if (token || authLoading || !guestProductIds || (!drawerOpen && pathname !== '/cart')) return;
+    let active = true;
+    async function refreshGuestPrices() {
+      const ids = guestProductIds.split(',');
+      const results = await Promise.allSettled(ids.map((id) => productApi.getCustomerById(id)));
+      if (!active) return;
+      const products = new Map(results.flatMap((response, index) => {
+        if (response.status !== 'fulfilled' || !response.value.data?.product) return [];
+        return [[ids[index], normalizeProduct(response.value.data.product)]];
+      }));
+      setCart((items) => items.map((item) => {
+        const product = products.get(item._id);
+        if (!product) return item;
+        return {
+          ...productForSelection(product, item.selectedSize, item.selectedColor),
+          quantity: item.quantity, selectedSize: item.selectedSize, selectedColor: item.selectedColor,
+        };
+      }));
+    }
+    refreshGuestPrices();
+    const timer = setInterval(refreshGuestPrices, 30_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, authLoading, guestProductIds, drawerOpen, pathname]);
 
   useEffect(() => {
     if (token || authLoading) return;
@@ -221,7 +253,8 @@ export function CartProvider({ children }) {
       if (cart.length === 0) {
         throw new Error('Add items to your cart before applying a coupon');
       }
-      const response = await couponApi.validate({ code, subtotal: localTotal });
+      if (localCouponSubtotal === 0) throw new Error('This coupon cannot be used on the sale items in your cart');
+      const response = await couponApi.validate({ code, subtotal: localCouponSubtotal });
       const data = response.data || {};
       const applied = {
         code: data.code || String(code).trim().toUpperCase(),
@@ -259,8 +292,11 @@ export function CartProvider({ children }) {
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const localTotal = cart.reduce(
-    (sum, item) => sum + (item.discountedPrice || item.price) * item.quantity, 0
-  );
+    (sum, item) => sum + Math.round(getEffectivePrice(item) * 100) * item.quantity, 0
+  ) / 100;
+  const localCouponSubtotal = cart.reduce(
+    (sum, item) => sum + (item.storefrontPricing?.sale?.allowCoupons === false ? 0 : Math.round(getEffectivePrice(item) * 100) * item.quantity), 0
+  ) / 100;
   const cartTotal = token ? summary.subtotal : localTotal;
 
   useEffect(() => {
@@ -273,7 +309,7 @@ export function CartProvider({ children }) {
     }
     let active = true;
     couponApi
-      .validate({ code: coupon.code, subtotal: localTotal })
+      .validate({ code: coupon.code, subtotal: localCouponSubtotal })
       .then((res) => {
         if (!active) return;
         const discount = res.data?.discount || 0;
@@ -295,7 +331,7 @@ export function CartProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [token, authLoading, localTotal, cart.length, coupon?.code]);
+  }, [token, authLoading, localTotal, localCouponSubtotal, cart.length, coupon?.code]);
 
   return (
     <CartContext.Provider

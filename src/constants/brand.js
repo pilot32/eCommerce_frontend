@@ -17,7 +17,6 @@ export const BRAND = {
 /** Rotating announcement-bar messages. */
 export const ANNOUNCEMENTS = [
   '✨ Free shipping on all orders above ₹1,999',
-  '🪔 Festive Edit is live — up to 40% off',
   '↩ Easy 7-day returns & exchange',
 ];
 
@@ -25,6 +24,7 @@ export const ANNOUNCEMENTS = [
 export const PRIMARY_NAV = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
+  { label: 'Sale', to: '/sale' },
   { label: 'New Arrivals', to: '/shop?filter=new' },
   { label: 'Clothing', to: '/shop?category=clothing' },
   { label: 'Jewellery', to: '/shop?category=jewellery' },

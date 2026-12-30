@@ -3,6 +3,7 @@ import api from './api';
 export const productApi = {
   getAll: (params) => api.get('/products', { params }),
   getCustomerAll: (params) => api.get('/customer/products', { params }),
+  getSaleNavigation: (signal) => api.get('/customer/sale-navigation', { signal }),
   getCustomerById: (id) => api.get(`/customer/products/${id}`),
   getById: (id) => api.get(`/products/${id}`),
   create: (data) => api.post('/products', data),

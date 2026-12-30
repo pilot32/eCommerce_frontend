@@ -32,7 +32,7 @@ function ActionLink({ to, label, badge = 0, children }) {
   );
 }
 
-export default function StoreHeader({ collections }) {
+export default function StoreHeader({ collections, saleLabel }) {
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -48,19 +48,23 @@ export default function StoreHeader({ collections }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const navigation = PRIMARY_NAV
+    .filter((item) => item.to !== '/sale' || saleLabel)
+    .map((item) => item.to === '/sale' ? { ...item, label: saleLabel } : item);
   const params = new URLSearchParams(search);
   const filter = params.get('filter');
   const category = params.get('category');
   // Shop links share a pathname, so query state determines the selected collection.
   const activeDestination = pathname !== '/shop' ? pathname
-    : ['new', 'sale'].includes(filter) ? `/shop?filter=${filter}`
+    : filter === 'new' ? '/shop?filter=new'
       : ['clothing', 'jewellery'].includes(category) ? `/shop?category=${category}`
         : '/shop';
 
-  const navLinkClass = (isActive) =>
+  const navLinkClass = (isActive, isSale = false) =>
     cn(
       'font-accent text-sm transition-colors hover:text-gold-dark',
-      isActive ? 'text-gold-dark' : 'text-ink'
+      isActive ? 'text-gold-dark' : isSale ? 'text-maroon' : 'text-ink',
+      isSale && 'max-w-48 truncate font-medium'
     );
 
   return (
@@ -121,20 +125,18 @@ export default function StoreHeader({ collections }) {
         {/* Secondary nav (desktop) */}
         <nav className="hidden border-t border-sand/50 lg:block">
           <Container className="flex h-10 items-center justify-center gap-6">
-            {PRIMARY_NAV.map((item) => (
+            {navigation.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 aria-current={activeDestination === item.to ? 'page' : undefined}
-                className={navLinkClass(activeDestination === item.to)}
+                title={item.to === '/sale' ? item.label : undefined}
+                className={navLinkClass(activeDestination === item.to, item.to === '/sale')}
               >
                 {item.label}
               </Link>
             ))}
 
-            <Link to="/shop?filter=sale" aria-current={activeDestination === '/shop?filter=sale' ? 'page' : undefined} className={cn('font-accent text-sm font-medium transition-colors hover:text-gold-dark', activeDestination === '/shop?filter=sale' ? 'text-gold-dark' : 'text-maroon')}>
-              Festive Sale
-            </Link>
             {isAdmin && (
               <Link to="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
                 Admin Panel
@@ -144,7 +146,7 @@ export default function StoreHeader({ collections }) {
         </nav>
       </div>
 
-      <MobileNav collections={collections} open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <MobileNav collections={collections} navigation={navigation} open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
   );
 }

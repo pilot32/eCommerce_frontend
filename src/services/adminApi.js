@@ -17,4 +17,9 @@ export const adminApi = {
   updateInquiryStatus: (id, data) => api.patch(`/admin/inquiries/${id}`, data),
   getNewsletterSubscribers: (params) => api.get('/admin/newsletter', { params }),
   getAuditLogs: (params) => api.get('/admin/audit-logs', { params }),
+  getSales: () => api.get('/admin/sales'),
+  getSaleProductOptions: (data, signal) => api.post('/admin/sales/product-options', data, { signal }),
+  previewSale: (data, id) => api.post(id ? `/admin/sales/${id}/preview` : '/admin/sales/preview', data),
+  saveSale: (data, id) => id ? api.put(`/admin/sales/${id}`, data) : api.post('/admin/sales', data),
+  changeSaleState: (id, action) => api.post(`/admin/sales/${id}/${action}`),
 };

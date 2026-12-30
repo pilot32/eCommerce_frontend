@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { Check, Copy, Sparkles, Tag } from 'lucide-react';
 import Container from '../components/ui/Container';
 import Section from '../components/ui/Section';
@@ -17,6 +18,7 @@ import { formatCurrency, formatDate } from '../utils/format';
  * Lists currently eligible storefront promotions with instant copy-to-clipboard.
  */
 export default function Offers() {
+  const { saleLabel } = useOutletContext() ?? {};
   const { addToast } = useToast();
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -84,9 +86,9 @@ export default function Offers() {
         <EmptyState
           icon="Tag"
           title="No active promo codes right now"
-          description="Explore our sale pieces and complimentary shipping above ₹1,999 while new seasonal offers are curated."
-          actionLabel="Shop Sale Pieces"
-          actionTo="/shop?filter=sale"
+          description="Browse the collection and enjoy complimentary shipping above ₹1,999."
+          actionLabel={saleLabel ? 'Shop Sale Pieces' : 'Browse Shop'}
+          actionTo={saleLabel ? '/sale' : '/shop'}
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
