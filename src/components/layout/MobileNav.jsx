@@ -2,14 +2,13 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, User, Heart, ShoppingBag, ShieldCheck, Tag, Truck } from 'lucide-react';
 import Drawer from '../ui/Drawer';
 import SearchBar from './SearchBar';
-import { PRIMARY_NAV } from '../../constants/brand';
 import { useCategories } from '../../hooks/useCategories';
 import { useAuth } from '../../context/AuthContext';
 
 /**
  * Left slide-in navigation for mobile/tablet.
  */
-export default function MobileNav({ open, onClose, collections }) {
+export default function MobileNav({ open, onClose, collections, navigation }) {
   const { user, isAdmin } = useAuth();
   const { categories } = useCategories();
 
@@ -19,15 +18,15 @@ export default function MobileNav({ open, onClose, collections }) {
         <SearchBar collections={collections} onSubmitted={onClose} />
 
         <nav className="flex flex-col">
-          {PRIMARY_NAV.map((link) => (
+          {navigation.map((link) => (
             <Link
               key={link.to}
               to={link.to}
               onClick={onClose}
               className="flex items-center justify-between border-b border-sand/60 py-3 font-accent text-ink transition-colors hover:text-gold-dark"
             >
-              {link.label}
-              <ChevronRight size={16} className="text-sand" />
+              <span className="min-w-0 break-words">{link.label}</span>
+              <ChevronRight size={16} className="shrink-0 text-sand" aria-hidden="true" />
             </Link>
           ))}
         </nav>

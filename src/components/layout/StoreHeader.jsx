@@ -9,6 +9,7 @@ import MobileNav from './MobileNav';
 import AnnouncementBar from './AnnouncementBar';
 import { cn } from '../../utils/cn';
 import { PRIMARY_NAV } from '../../constants/brand';
+import { productApi } from '../../services/productApi';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
@@ -37,6 +38,7 @@ export default function StoreHeader({ collections }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [saleName, setSaleName] = useState(null);
   const { cartCount, drawerOpen, setDrawerOpen } = useCart();
   const { wishlistCount } = useWishlist();
   const { user, isAdmin } = useAuth();
@@ -48,12 +50,35 @@ export default function StoreHeader({ collections }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer;
+    async function refreshSale() {
+      try {
+        const { data } = await productApi.getSaleNavigation(controller.signal);
+        if (!controller.signal.aborted) setSaleName(data.name || null);
+      } catch {
+        if (!controller.signal.aborted) setSaleName(null);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refreshSale, 30_000);
+      }
+    }
+    refreshSale();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, []);
+
+  const navigation = PRIMARY_NAV.map((item) =>
+    item.to === '/sale' && saleName ? { ...item, label: saleName } : item
+  );
   const params = new URLSearchParams(search);
   const filter = params.get('filter');
   const category = params.get('category');
   // Shop links share a pathname, so query state determines the selected collection.
   const activeDestination = pathname !== '/shop' ? pathname
-    : ['new', 'sale'].includes(filter) ? `/shop?filter=${filter}`
+    : filter === 'new' ? '/shop?filter=new'
       : ['clothing', 'jewellery'].includes(category) ? `/shop?category=${category}`
         : '/shop';
 
@@ -121,20 +146,18 @@ export default function StoreHeader({ collections }) {
         {/* Secondary nav (desktop) */}
         <nav className="hidden border-t border-sand/50 lg:block">
           <Container className="flex h-10 items-center justify-center gap-6">
-            {PRIMARY_NAV.map((item) => (
+            {navigation.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 aria-current={activeDestination === item.to ? 'page' : undefined}
-                className={navLinkClass(activeDestination === item.to)}
+                title={item.to === '/sale' ? item.label : undefined}
+                className={cn(navLinkClass(activeDestination === item.to), item.to === '/sale' && 'max-w-48 truncate')}
               >
                 {item.label}
               </Link>
             ))}
 
-            <Link to="/shop?filter=sale" aria-current={activeDestination === '/shop?filter=sale' ? 'page' : undefined} className={cn('font-accent text-sm font-medium transition-colors hover:text-gold-dark', activeDestination === '/shop?filter=sale' ? 'text-gold-dark' : 'text-maroon')}>
-              Festive Sale
-            </Link>
             {isAdmin && (
               <Link to="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
                 Admin Panel
@@ -144,7 +167,7 @@ export default function StoreHeader({ collections }) {
         </nav>
       </div>
 
-      <MobileNav collections={collections} open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <MobileNav collections={collections} navigation={navigation} open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
   );
 }

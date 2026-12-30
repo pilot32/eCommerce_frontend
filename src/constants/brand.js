@@ -17,7 +17,6 @@ export const BRAND = {
 /** Rotating announcement-bar messages. */
 export const ANNOUNCEMENTS = [
   '✨ Free shipping on all orders above ₹1,999',
-  '🪔 Festive Edit is live — up to 40% off',
   '↩ Easy 7-day returns & exchange',
 ];
 
