@@ -19,6 +19,20 @@ export const heroSlidesApi = {
   delete: (id) => api.delete(`/home/hero-slides/${id}`),
 };
 
+// ─── Auth Slides (/api/home/auth-slides) ──────────────────────────────────
+export const authSlidesApi = {
+  /** Public reads return active slides; admin reads include inactive slides. */
+  getAll: (activeOnly = true) =>
+    activeOnly
+      ? api.get('/home/auth-slides')
+      : api.get('/home/auth-slides/manage'),
+
+  create: (data) => api.post('/home/auth-slides', data),
+  update: (id, data) => api.patch(`/home/auth-slides/${id}`, data),
+  updateStatus: (id, data) => api.patch(`/home/auth-slides/${id}/status`, data),
+  delete: (id) => api.delete(`/home/auth-slides/${id}`),
+};
+
 // ─── Promo Banners (/api/home/promo-banners) ───────────────────────────────
 export const promoBannersApi = {
   /** GET /promo-banners?activeOnly=false */

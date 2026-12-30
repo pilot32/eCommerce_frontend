@@ -102,6 +102,10 @@ export function AuthProvider({ children }) {
   };
 
   const signInWithGoogle = async (credential) => applySession((await authApi.signInWithGoogle(credential)).data);
+  const startSignup = async (details) => (await authApi.startSignup(details)).data;
+  const resendSignup = async (challengeId) => (await authApi.resendSignup(challengeId)).data;
+  const verifySignup = async (data) => applySession((await authApi.verifySignup(data)).data);
+  const signInWithPassword = async (data) => applySession((await authApi.signInWithPassword(data)).data);
 
   const applySession = (data) => {
     const { user: userData, token: authToken } = data;
@@ -115,7 +119,10 @@ export function AuthProvider({ children }) {
   const isAdmin = user?.role === 'ADMIN';
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, requestOtp, verifyOtp, signInWithGoogle, logout, updateUser, isAdmin }}>
+    <AuthContext.Provider value={{
+      user, token, loading, isAdmin, logout, updateUser,
+      requestOtp, verifyOtp, signInWithGoogle, startSignup, resendSignup, verifySignup, signInWithPassword,
+    }}>
       {children}
     </AuthContext.Provider>
   );
