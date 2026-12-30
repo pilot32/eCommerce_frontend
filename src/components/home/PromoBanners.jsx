@@ -1,9 +1,11 @@
 import { promoBannersApi } from '../../services/homeContentApi';
+import { useOutletContext } from 'react-router-dom';
 import { useHomeContent } from '../../hooks/useHomeContent';
 import Container from '../ui/Container';
 import SmartImage from '../ui/SmartImage';
 import Button from '../ui/Button';
 import { cn } from '../../utils/cn';
+import { isSaleLink } from '../../utils/saleLinks';
 
 /**
  * Maps a banner `accent` to a left border + eyebrow colour so each promo
@@ -20,6 +22,7 @@ const ACCENTS = {
  * Each card pairs an image with copy and a CTA, tinted by its accent colour.
  */
 export default function PromoBanners() {
+  const { saleLabel } = useOutletContext() ?? {};
   const banners = useHomeContent(promoBannersApi);
   if (!banners.length) return null;
   return (
@@ -60,7 +63,7 @@ export default function PromoBanners() {
                     {banner.subtitle && (
                       <p className="mt-2 text-sm text-ink-soft">{banner.subtitle}</p>
                     )}
-                    {banner.cta && (
+                    {banner.cta && (saleLabel || !isSaleLink(banner.cta.to)) && (
                       <div className="mt-5 pt-1">
                         <Button to={banner.cta.to} variant="outline" size="sm">
                           {banner.cta.label}

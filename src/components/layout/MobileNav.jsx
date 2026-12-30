@@ -4,6 +4,7 @@ import Drawer from '../ui/Drawer';
 import SearchBar from './SearchBar';
 import { useCategories } from '../../hooks/useCategories';
 import { useAuth } from '../../context/AuthContext';
+import { cn } from '../../utils/cn';
 
 /**
  * Left slide-in navigation for mobile/tablet.
@@ -23,7 +24,10 @@ export default function MobileNav({ open, onClose, collections, navigation }) {
               key={link.to}
               to={link.to}
               onClick={onClose}
-              className="flex items-center justify-between border-b border-sand/60 py-3 font-accent text-ink transition-colors hover:text-gold-dark"
+              className={cn(
+                'flex items-center justify-between border-b border-sand/60 py-3 font-accent transition-colors hover:text-gold-dark',
+                link.to === '/sale' ? 'font-medium text-maroon' : 'text-ink'
+              )}
             >
               <span className="min-w-0 break-words">{link.label}</span>
               <ChevronRight size={16} className="shrink-0 text-sand" aria-hidden="true" />

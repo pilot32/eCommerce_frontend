@@ -7,6 +7,7 @@ import PageLoader from '../components/ui/PageLoader';
 import Container from '../components/ui/Container';
 import MiniCart from '../components/cart/MiniCart';
 import { useStockedCollections } from '../hooks/useStockedCollections';
+import { productApi } from '../services/productApi';
 
 /**
  * Storefront shell: sticky header + page (Outlet) + footer.
@@ -16,6 +17,7 @@ import { useStockedCollections } from '../hooks/useStockedCollections';
 export default function StoreLayout() {
   const { pathname, hash } = useLocation();
   const [showTop, setShowTop] = useState(false);
+  const [saleLabel, setSaleLabel] = useState(null);
   const inventory = useStockedCollections();
   const { collections } = inventory;
 
@@ -41,13 +43,33 @@ export default function StoreLayout() {
     };
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer;
+    async function refreshSale() {
+      try {
+        const { data } = await productApi.getSaleNavigation(controller.signal);
+        if (!controller.signal.aborted) setSaleLabel(data.active ? data.name || 'Sale' : null);
+      } catch {
+        if (!controller.signal.aborted) setSaleLabel(null);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refreshSale, 30_000);
+      }
+    }
+    refreshSale();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-ivory">
-      <StoreHeader collections={collections} />
+      <StoreHeader collections={collections} saleLabel={saleLabel} />
       <main className="flex-1">
         <div key={pathname} className="animate-fade-in">
           <Suspense fallback={<PageLoader />}>
-            <Outlet context={inventory} />
+            <Outlet context={{ ...inventory, saleLabel }} />
           </Suspense>
         </div>
       </main>

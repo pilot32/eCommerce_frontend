@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { heroSlidesApi } from '../../services/homeContentApi';
 import { useHomeContent } from '../../hooks/useHomeContent';
@@ -7,6 +8,7 @@ import Container from '../ui/Container';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
 import { cn } from '../../utils/cn';
+import { isSaleLink } from '../../utils/saleLinks';
 
 const AUTOPLAY_MS = 5000;
 
@@ -17,6 +19,7 @@ const AUTOPLAY_MS = 5000;
  * ink gradient for text contrast, and the slide copy + CTAs.
  */
 export default function HeroCarousel() {
+  const { saleLabel } = useOutletContext() ?? {};
   const slides = useHomeContent(heroSlidesApi);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -93,12 +96,12 @@ export default function HeroCarousel() {
                   <p className="mt-5 text-base text-cream/90 sm:text-lg">{slide.subtitle}</p>
                 )}
                 <div className={cn("mt-8 flex flex-wrap gap-3", slide.align === "center" && "justify-center", slide.align === "right" && "justify-end")}>
-                  {slide.cta?.to && primaryCtaLabel && (
+                  {slide.cta?.to && primaryCtaLabel && (saleLabel || !isSaleLink(slide.cta.to)) && (
                     <Button to={slide.cta.to} size="lg">
                       {primaryCtaLabel}
                     </Button>
                   )}
-                  {slide.secondaryCta?.label && slide.secondaryCta?.to && (
+                  {slide.secondaryCta?.label && slide.secondaryCta?.to && (saleLabel || !isSaleLink(slide.secondaryCta.to)) && (
                     <Button to={slide.secondaryCta.to} size="lg" variant="light">
                       {slide.secondaryCta.label}
                     </Button>

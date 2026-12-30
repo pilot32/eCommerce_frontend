@@ -58,7 +58,6 @@ export const USPS = [
 export const FOOTER_LINKS = {
   Shop: [
     { label: 'All Products', to: '/shop' },
-    { label: 'Sale', to: '/sale' },
     { label: 'Offers & Coupons', to: '/offers' },
   ],
   'Customer Care': [

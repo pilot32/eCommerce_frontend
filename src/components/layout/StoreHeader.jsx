@@ -9,7 +9,6 @@ import MobileNav from './MobileNav';
 import AnnouncementBar from './AnnouncementBar';
 import { cn } from '../../utils/cn';
 import { PRIMARY_NAV } from '../../constants/brand';
-import { productApi } from '../../services/productApi';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
@@ -33,12 +32,11 @@ function ActionLink({ to, label, badge = 0, children }) {
   );
 }
 
-export default function StoreHeader({ collections }) {
+export default function StoreHeader({ collections, saleLabel }) {
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [saleName, setSaleName] = useState(null);
   const { cartCount, drawerOpen, setDrawerOpen } = useCart();
   const { wishlistCount } = useWishlist();
   const { user, isAdmin } = useAuth();
@@ -50,29 +48,9 @@ export default function StoreHeader({ collections }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer;
-    async function refreshSale() {
-      try {
-        const { data } = await productApi.getSaleNavigation(controller.signal);
-        if (!controller.signal.aborted) setSaleName(data.name || null);
-      } catch {
-        if (!controller.signal.aborted) setSaleName(null);
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refreshSale, 30_000);
-      }
-    }
-    refreshSale();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, []);
-
-  const navigation = PRIMARY_NAV.map((item) =>
-    item.to === '/sale' && saleName ? { ...item, label: saleName } : item
-  );
+  const navigation = PRIMARY_NAV
+    .filter((item) => item.to !== '/sale' || saleLabel)
+    .map((item) => item.to === '/sale' ? { ...item, label: saleLabel } : item);
   const params = new URLSearchParams(search);
   const filter = params.get('filter');
   const category = params.get('category');
@@ -82,10 +60,11 @@ export default function StoreHeader({ collections }) {
       : ['clothing', 'jewellery'].includes(category) ? `/shop?category=${category}`
         : '/shop';
 
-  const navLinkClass = (isActive) =>
+  const navLinkClass = (isActive, isSale = false) =>
     cn(
       'font-accent text-sm transition-colors hover:text-gold-dark',
-      isActive ? 'text-gold-dark' : 'text-ink'
+      isActive ? 'text-gold-dark' : isSale ? 'text-maroon' : 'text-ink',
+      isSale && 'max-w-48 truncate font-medium'
     );
 
   return (
@@ -152,7 +131,7 @@ export default function StoreHeader({ collections }) {
                 to={item.to}
                 aria-current={activeDestination === item.to ? 'page' : undefined}
                 title={item.to === '/sale' ? item.label : undefined}
-                className={cn(navLinkClass(activeDestination === item.to), item.to === '/sale' && 'max-w-48 truncate')}
+                className={navLinkClass(activeDestination === item.to, item.to === '/sale')}
               >
                 {item.label}
               </Link>
